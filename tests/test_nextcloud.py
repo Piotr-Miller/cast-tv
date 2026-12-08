@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import http.server
 import json
 import os
+import socket
 import socketserver
 import subprocess
 import threading
@@ -523,7 +524,15 @@ def test_new_flow_late_answer_revoked(fake):
     assert fake.issued == 2 and len(late) == 1 and late[0] != kept and kept in fake.valid
 
 
-def test_fresh_sign_in_revokes_the_replaced_password(fake):
+def test_fresh_sign_in_revokes_the_replaced_password(fake, monkeypatch):
+    # The fake listens on 127.0.0.1 only. Windows resolves "localhost" to ::1 first and waits
+    # about 2 s for each refused IPv6 connect, so the flow outlived wait_for there: IPv4 only.
+    real_getaddrinfo = socket.getaddrinfo
+
+    def ipv4_localhost(host, *args, **kwargs):
+        found = real_getaddrinfo(host, *args, **kwargs)
+        return [a for a in found if a[0] == socket.AF_INET] if host == "localhost" else found
+    monkeypatch.setattr(socket, "getaddrinfo", ipv4_localhost)
     before = set(threading.enumerate())
     src = NextcloudSource()
     port = fake.base.rsplit(":", 1)[1]
