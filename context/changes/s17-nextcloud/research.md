@@ -406,6 +406,25 @@ Window and code as row 3.10; the agent clicks, the owner signs in and enters cod
   picker: chip "Google Photos 4 picked", 4 photo tiles (`PXL_20261115_….MP.jpg`, 4000 × 3000).
 - **Confirmed by the owner in chat (2026-11-25):** row 3.14 as written above.
 
+### Row 3.15: sign-in, restart and Disconnect on Windows (2026-12-08)
+
+- **Device and material:** the Windows 11 Pro laptop (10.0.26300), this branch at `2f81ea0` in
+  `C:\Source\cast-tv`, the window started by the agent with `.venv\Scripts\python -m castlib -d`
+  (after `pip install -e ".[window]"` added `defusedxml` 0.7.1); the owner's Nextcloud (Storage
+  Share), signed in through Edge.
+- **Before:** `/api/status` showed Nextcloud `disconnected`, `stored` false.
+- **Sign-in:** the owner typed the server address on the **Nextcloud** tab, clicked **Connect**,
+  granted access in Edge. The tab listed the root folders `Documents`, `Photos`, `Pictures`,
+  `Templates`; `/api/status` `connected`, `stored` true.
+- **Restart:** the agent closed the window (the console printed `Stopped.`, exit 0) and started it
+  again. Before the tab was opened the source was `disconnected` with `stored` true (verification
+  waits for the tab); the owner clicked **Nextcloud**: the same four folders, no address field and
+  no sign-in link; `/api/status` `connected`, verified by the server seconds before.
+- **Disconnect:** the owner clicked **Disconnect**: the folders went and the gate with the address
+  field and **Connect** came back. `/api/status`: `disconnected`, `stored` false, no `error` or
+  `revoke_error`; `%APPDATA%\cast-tv` holds no Nextcloud file (names listed, contents not read).
+- **Confirmed by the owner in chat (2026-12-08):** row 3.15 as written above ("potwierdzam").
+
 ### Row 4.2 again, after Phase 5 (2026-11-25)
 
 - **Device and material:** the owner, on GitHub's PR #117 page, "Files changed", at `05db2784efee7bf0edcff7f31bd7f73b76e1a78c`:
