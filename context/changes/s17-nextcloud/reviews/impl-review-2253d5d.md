@@ -5,9 +5,9 @@
 - **Scope**: full
 - **Session**: fresh
 - **Base**: d15ca6ae424dcffa7aad0dde6eac06416803a576 (merge-base)
-- **Head**: 2253d5dc570540106da9887ec554bb7f7f944d29
+- **Head**: 4cb6da7b6d4ab979cf14b318655466b918da99ff
 - **Worktree**: excluded (clean; nothing to include)
-- **Checks ran at**: 2253d5dc570540106da9887ec554bb7f7f944d29 (current HEAD)
+- **Checks ran at**: 4cb6da7b6d4ab979cf14b318655466b918da99ff (current HEAD)
 - **Manual acceptance**: 0 of 12 confirmed — pending: 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 4.2
 - **Date**: 2026-11-24
 - **Verdict**: NEEDS ATTENTION
@@ -93,14 +93,14 @@
 - **XML memory**: the plan accepts that 32 MiB bounds the wire answer, not the parsed tree (Performance Considerations). A synthetic 28 MB hostile answer of deeply nested elements (depth 4 000 000) parsed in about 5 s with about 1.3 GB peak RSS; a realistic 31 MiB listing (70 227 files) peaked at about 279 MB. Only a hostile server reaches this, and it is within the plan's accepted risk. A depth or element cap (iterparse) would close it if the owner wants.
 - **Checked clean**: the app password goes only to the canonical origin (`NO_REDIRECT` for the source's own calls; `BEARER_SAFE` for the relay, photo fetch, thumbnail proxy and downloads). Hrefs cannot leave the files root (`..`, `%2e%2e`, `%2F..`, `%00`, a `pat`/`patrick` prefix and `//evil` are all refused). The password reaches no error, status, error ring, log or subprocess argument. No `x-html`. Every `urlopen` has a timeout and responses are closed. `SNAPSHOTS = 8` is bounded. The 0600 check sits behind `os.name == "posix"`.
 - **Mutation check**: skipped. The change touches two mapped risks ("A token leaks", "The TV refuses or stalls on a source": the refusal probe), but `context/foundation/test-plan.md` §3 and `pyproject.toml` configure no mutation tool.
-- **Automated checks** (repository `.venv`, at 2253d5d):
+- **Automated checks** (repository `.venv`, at 4cb6da7):
   - Row 1.1: `python -m pytest tests/test_nextcloud.py`, exit 0, 53 passed.
   - Rows 1.2, 2.2 and 3.3: `python -m pytest`, exit 0, 756 passed, 6 skipped.
   - Rows 1.3, 2.3, 3.4 and 4.1: `python -m pyflakes castlib tests`, exit 0.
   - Row 2.1: `python -m pytest tests/test_supervisor.py`, exit 0, 38 passed.
   - Row 3.1: `node --check castlib/ui/app.js`, exit 0 (node v24.19.0).
   - Row 3.2: `python -m pytest tests/test_ui.py`, exit 0, 46 passed (node on the path, so not skipped).
-  - Row 1.4 (external): on PR #117 at 2253d5d, `release.yml` build passed on ubuntu-22.04 (11m39s) and windows-latest (12m4s), `release` was skipped (tag-only), and `test` passed on ubuntu-latest and windows-latest.
+  - Row 1.4 (external): on PR #117 at 4cb6da7, `release.yml` build passed on ubuntu-22.04 (11m39s) and windows-latest (12m4s), `release` was skipped (tag-only), and `test` passed on ubuntu-latest and windows-latest.
 - **Manual rows**: 3.5-3.15 and 4.2 are pending acceptance (acceptance script exit 0, all `pending`). They need the real server, the TV, the phone, Windows and the owner's reading, and the plan leaves them open on purpose. They are not findings. F3 touches row 4.2's surface (README.md, prd.md); a fix lands before that row is run, so nothing needs reopening.
 - Two delegated analysis passes (plan drift; safety, quality and patterns) were run; their findings were re-checked against the code in this session before being recorded.
 
@@ -108,10 +108,10 @@
 
 - **Scope**: full — the report's scope
 - **Session**: fresh
-- **Base**: 2253d5dc570540106da9887ec554bb7f7f944d29 (previous round)
-- **Head**: 12823bdf77757f9aee2583c543d46d093bde628e
+- **Base**: 4cb6da7b6d4ab979cf14b318655466b918da99ff (previous round)
+- **Head**: 288fc5b45d1ee5c7e41c70b7c915f64218c9ced6
 - **Worktree**: excluded (clean; nothing to include)
-- **Checks ran at**: 12823bdf77757f9aee2583c543d46d093bde628e (current HEAD)
+- **Checks ran at**: 288fc5b45d1ee5c7e41c70b7c915f64218c9ced6 (current HEAD)
 - **Manual acceptance**: 0 of 12 confirmed — pending: 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 4.2
 - **Verdict**: APPROVED
 - **Findings**: 0 critical, 0 warnings, 2 observations
@@ -154,7 +154,7 @@
   - **F3 verified**: README.md:205-206, :210-212, :328 and prd.md FR-014/FR-015 match the code (forget under the lock, then revoke the captured password; a film preview when `nc:has-preview` is true). No other text in README.md, `context/foundation/`, `castlib/ui/app.js` or `index.html` states the old order or "no film thumbnails". plan.md's Disconnect row carries the dated note. Row 4.2 is still `pending`, so nothing reopens.
   - **F4 verified**: `same_origin` refuses an authority (up to the first `/`, `?` or `#`) holding `\`, `@`, whitespace or a control character. Its callers are the start answer's `login` and poll `endpoint` (`loginflow.py:173`), the poll answer's `server` (`:212`) and absolute DAV hrefs (`nextcloud.py:423`); none legitimately carries userinfo, and an `@` in a DAV path (an e-mail user id) lies after the first `/`, outside the checked authority. `normalise` already refuses `@` in the typed address. Deliberate break (the check removed) → `test_flow_backslash_userinfo_refused` red.
   - **F5 verified**: the replaced record is read under the same lock hold that saves the new one, and its password is revoked after the save, outside the lock, at the replaced record's own server with the replaced password, only when it differs from the new one (`:265`, `:271-276`). A **Connect again** on an expired tab now also sends one `DELETE` with the already-rejected password, which answers 401 and is swallowed: harmless. Deliberate break (that revoke removed) → red; the server-confusion break stays green (F7).
-  - **Automated checks** (repository `.venv`, at 12823bd): row 1.1 `python -m pytest tests/test_nextcloud.py` exit 0, 57 passed; rows 1.2, 2.2, 3.3 `python -m pytest` exit 0, 760 passed, 6 skipped; rows 1.3, 2.3, 3.4, 4.1 `python -m pyflakes castlib tests` exit 0; row 2.1 `python -m pytest tests/test_supervisor.py` exit 0, 38 passed; row 3.1 `node --check castlib/ui/app.js` exit 0 (node v24.19.0); row 3.2 `python -m pytest tests/test_ui.py` exit 0, 46 passed. Row 1.4 (the release build on the PR) is unaffected: the fix commit touches nothing in `packaging/` or `.github/workflows/release.yml`.
-  - **Deliberate breaks and probes** ran in a temporary worktree at 12823bd under the scratchpad, removed afterwards; nothing in the repository was edited by them.
+  - **Automated checks** (repository `.venv`, at 288fc5b): row 1.1 `python -m pytest tests/test_nextcloud.py` exit 0, 57 passed; rows 1.2, 2.2, 3.3 `python -m pytest` exit 0, 760 passed, 6 skipped; rows 1.3, 2.3, 3.4, 4.1 `python -m pyflakes castlib tests` exit 0; row 2.1 `python -m pytest tests/test_supervisor.py` exit 0, 38 passed; row 3.1 `node --check castlib/ui/app.js` exit 0 (node v24.19.0); row 3.2 `python -m pytest tests/test_ui.py` exit 0, 46 passed. Row 1.4 (the release build on the PR) is unaffected: the fix commit touches nothing in `packaging/` or `.github/workflows/release.yml`.
+  - **Deliberate breaks and probes** ran in a temporary worktree at 288fc5b under the scratchpad, removed afterwards; nothing in the repository was edited by them.
   - **Manual rows**: acceptance script exit 0, all 12 `pending` (3.5-3.15, 4.2); pending on purpose, not findings.
   - **Mutation check**: skipped; `context/foundation/test-plan.md` and `pyproject.toml` configure no mutation tool.

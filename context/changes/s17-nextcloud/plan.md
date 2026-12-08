@@ -534,60 +534,60 @@ None: a new file in `config_dir()`; existing sources keep their data. Their tabs
 
 #### Automated
 
-- [x] 1.1 The Nextcloud tests pass — e931d9e
-- [x] 1.2 The whole suite passes — e931d9e
-- [x] 1.3 pyflakes is clean — e931d9e
-- [x] 1.4 The release build and smoke test pass on the pull request — e931d9e
+- [x] 1.1 The Nextcloud tests pass — 66ca9be
+- [x] 1.2 The whole suite passes — 66ca9be
+- [x] 1.3 pyflakes is clean — 66ca9be
+- [x] 1.4 The release build and smoke test pass on the pull request — 66ca9be
 
 ### Phase 2: Probe a refused remote film through cast-tv's own address
 
 #### Automated
 
-- [x] 2.1 The supervisor tests pass — 92b1fc3
-- [x] 2.2 The whole suite passes — 92b1fc3
-- [x] 2.3 pyflakes is clean — 92b1fc3
+- [x] 2.1 The supervisor tests pass — aa9083d
+- [x] 2.2 The whole suite passes — aa9083d
+- [x] 2.3 pyflakes is clean — aa9083d
 
 ### Phase 3: The Nextcloud tab, Disconnect, and the shared list fixes
 
 #### Automated
 
-- [x] 3.1 app.js parses — ec4a751
-- [x] 3.2 The UI tests pass — ec4a751
-- [x] 3.3 The whole suite passes — ec4a751
-- [x] 3.4 pyflakes is clean — ec4a751
+- [x] 3.1 app.js parses — 13d63b1
+- [x] 3.2 The UI tests pass — 13d63b1
+- [x] 3.3 The whole suite passes — 13d63b1
+- [x] 3.4 pyflakes is clean — 13d63b1
 
 #### Manual
 
-- [x] 3.5 Sign-in from the cast-tv window on Fedora — accepted at 4b772e11c4b7032ddd4872872589218e5bf6d8d5
-- [x] 3.6 Settings → Security lists cast-tv's app password — accepted at 4b772e11c4b7032ddd4872872589218e5bf6d8d5
-- [x] 3.7 Browse an OM folder: crumbs, previews, placeholders, dates — accepted at 4b772e11c4b7032ddd4872872589218e5bf6d8d5
-- [x] 3.8 Cast a HEIC photo from Nextcloud — accepted at 4b772e11c4b7032ddd4872872589218e5bf6d8d5
+- [x] 3.5 Sign-in from the cast-tv window on Fedora — accepted at 5f3b5b93bcbd63b60cef9892d995acbba181ee75
+- [x] 3.6 Settings → Security lists cast-tv's app password — accepted at 5f3b5b93bcbd63b60cef9892d995acbba181ee75
+- [x] 3.7 Browse an OM folder: crumbs, previews, placeholders, dates — accepted at 5f3b5b93bcbd63b60cef9892d995acbba181ee75
+- [x] 3.8 Cast a HEIC photo from Nextcloud — accepted at 5f3b5b93bcbd63b60cef9892d995acbba181ee75
 - [-] 3.9 Cast an OM film from Nextcloud through the relay, seek with the remote — n/a: owner decision 2026-11-25: the film stalled through the relay on Wi-Fi (research.md, row 3.9, M1-M3); Nextcloud films are downloaded first (Phase 5), checked by row 5.4
-- [x] 3.10 A mixed slideshow from Nextcloud — accepted at 4b772e11c4b7032ddd4872872589218e5bf6d8d5
-- [x] 3.11 Sign-in from the phone — accepted at 9e318a6b932b3b413292a2e972c43930e0ecf14a
-- [x] 3.12 A password revoked on the server shows the expired banner over the last list; Connect again — accepted at 9e318a6b932b3b413292a2e972c43930e0ecf14a
-- [x] 3.13 Disconnect revokes the app password and removes the file — accepted at 9e318a6b932b3b413292a2e972c43930e0ecf14a
-- [x] 3.14 Disconnect on the GoPro, OneDrive and Google Photos tabs — accepted at b6dd366307dc0e772a2cdab19a627454ee9b523d
-- [x] 3.15 Sign-in, restart and Disconnect in the cast-tv window on Windows — accepted at 2f81ea0d49c0292006a3fd81844157dd27552d41
+- [x] 3.10 A mixed slideshow from Nextcloud — accepted at 5f3b5b93bcbd63b60cef9892d995acbba181ee75
+- [x] 3.11 Sign-in from the phone — accepted at 95c52e41b6925dfe4367c46eecf84e93ee1225b7
+- [x] 3.12 A password revoked on the server shows the expired banner over the last list; Connect again — accepted at 95c52e41b6925dfe4367c46eecf84e93ee1225b7
+- [x] 3.13 Disconnect revokes the app password and removes the file — accepted at 95c52e41b6925dfe4367c46eecf84e93ee1225b7
+- [x] 3.14 Disconnect on the GoPro, OneDrive and Google Photos tabs — accepted at 790a6c83f4243a4ccd965f33007fff962b5efe45
+- [x] 3.15 Sign-in, restart and Disconnect in the cast-tv window on Windows — accepted at 61e65cf1036b431f9836d60538cbb2772393c256
 
 ### Phase 4: Documents
 
 #### Automated
 
-- [x] 4.1 pyflakes is clean — cbd7233
+- [x] 4.1 pyflakes is clean — 609779b
 
 #### Manual
 
-- [x] 4.2 The owner confirms the README and PRD text — accepted at 05db2784efee7bf0edcff7f31bd7f73b76e1a78c
+- [x] 4.2 The owner confirms the README and PRD text — accepted at 1fc2b6e25c53845f2723edaaaf67c1025bb8c2ad
 
 ### Phase 5: Download a Nextcloud film before casting
 
 #### Automated
 
-- [x] 5.1 The Nextcloud tests pass — 569da31
-- [x] 5.2 The whole suite passes — 569da31
-- [x] 5.3 pyflakes is clean — 569da31
+- [x] 5.1 The Nextcloud tests pass — 26b48d1
+- [x] 5.2 The whole suite passes — 26b48d1
+- [x] 5.3 pyflakes is clean — 26b48d1
 
 #### Manual
 
-- [x] 5.4 An OM film downloaded first plays on the TV without stalls, seek with the remote — accepted at 569da310790450de25dd56a33a59bdfcc93bd7a5
+- [x] 5.4 An OM film downloaded first plays on the TV without stalls, seek with the remote — accepted at 26b48d1f600b4ab6fa5be7887bb2bc75ddb546ad

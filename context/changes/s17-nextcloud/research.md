@@ -186,7 +186,7 @@ H.264 film only; row 5.4 proved an OM MOV through the OneDrive relay).
 ### Row 4.2: the owner confirms the README and PRD text (2026-11-25)
 
 - **Device and material:** the owner, on GitHub's PR #117 page, "Files changed", at
-  `907f31c8f9fbe7f2f4116bda6d8d61f1dc9911a8`: `README.md`, section *Nextcloud*, and
+  `b683e0584ea614a88c6ba361bd785fa59344f85c`: `README.md`, section *Nextcloud*, and
   `context/foundation/prd.md`, FR-014 and FR-015.
 - **Seen (the owner's words, translated):** the section and both FR lines match the description:
   HTTPS only; the last-modified date, not the date the photo was taken; film previews only when
@@ -196,7 +196,7 @@ H.264 film only; row 5.4 proved an OM MOV through the OneDrive relay).
 ### Phase 3 rows on Fedora (2026-11-25)
 
 Setting for every row below: Fedora (KDE Plasma, Wayland), this branch at
-`c91adba`, `python -m castlib -d` started by the agent with Qt DevTools on, the cast-tv window
+`5502433`, `python -m castlib -d` started by the agent with Qt DevTools on, the cast-tv window
 driven over DevTools and Chrome by the agent; the owner's hosted Nextcloud (Storage Share,
 Nextcloud 34.0.5; address kept out of the repository); TV: the owner's Samsung 83" OLED
 (192.168.50.142).
@@ -299,7 +299,7 @@ Nextcloud 34.0.5; address kept out of the repository); TV: the owner's Samsung 8
 
 ### Row 5.4: an OM film downloaded first (2026-11-25)
 
-- **Setting:** as the Phase 3 rows above, with this branch at `569da31` (Phase 5); the cast-tv
+- **Setting:** as the Phase 3 rows above, with this branch at `26b48d1` (Phase 5); the cast-tv
   window restarted so the download cache was empty.
 - **Run 1 (fresh download):** window, `Pictures / OM Workspace / 2026_11_01 / video`, tile
   `PB014001.MOV` (489.1 MB), "Cast now". `/api/status` sampled every 0.5 s from the click: the
@@ -343,7 +343,7 @@ server before building anything in cast-tv.
 
 ### Row 3.10 and the Phase 3 confirmations (2026-11-25)
 
-- **Row 3.10.** Window at `569da31` code (Phase 5): in `2026_11_01` the tiles `PB014004.JPG`,
+- **Row 3.10.** Window at `26b48d1` code (Phase 5): in `2026_11_01` the tiles `PB014004.JPG`,
   `PB014008.JPG`, `PB014012.JPG` ticked, then in `video` `PB014001.MOV`; **Start show**.
   `/api/status` each second: `PB014004.JPG` playing at 5 s, `PB014008.JPG` at 13 s,
   `PB014012.JPG` at 21 s, `PB014001.MOV` starting at 28 s and playing at 30 s (from the
@@ -351,14 +351,14 @@ server before building anything in cast-tv.
   finished · The TV is back on its own input." The owner saw the three photos and then the film
   on the TV in that order.
 - **Confirmed by the owner in chat:** rows 3.5, 3.8 and 3.10 ("tak", "potwierdzam") and the
-  agent's observations of rows 3.6 and 3.7. Rows 3.5-3.8 ran on the code of `c91adba`; the later
+  agent's observations of rows 3.6 and 3.7. Rows 3.5-3.8 ran on the code of `5502433`; the later
   code changes before the acceptance revision are Phase 5's (a Nextcloud video resolves with
   `download=True`; the download hint per source), which touch none of sign-in, the credential
   file, listing, previews or photo casting.
 
 ### Rows 3.11-3.13 (2026-11-25)
 
-Window and code as row 3.10 (`569da31` code; the agent drives the window and Chrome).
+Window and code as row 3.10 (`26b48d1` code; the agent drives the window and Chrome).
 
 - **Row 3.11, phone.** **Disconnect** in the window's Nextcloud tab: the gate with the address
   field (prefilled with the server's address), no revoke note; `/api/status` `disconnected`;
@@ -408,7 +408,7 @@ Window and code as row 3.10; the agent clicks, the owner signs in and enters cod
 
 ### Row 3.15: sign-in, restart and Disconnect on Windows (2026-12-08)
 
-- **Device and material:** the Windows 11 Pro laptop (10.0.26300), this branch at `2f81ea0` in
+- **Device and material:** the Windows 11 Pro laptop (10.0.26300), this branch at `61e65cf` in
   `C:\Source\cast-tv`, the window started by the agent with `.venv\Scripts\python -m castlib -d`
   (after `pip install -e ".[window]"` added `defusedxml` 0.7.1); the owner's Nextcloud (Storage
   Share), signed in through Edge.
@@ -427,8 +427,8 @@ Window and code as row 3.10; the agent clicks, the owner signs in and enters cod
 
 ### Row 4.2 again, after Phase 5 (2026-11-25)
 
-- **Device and material:** the owner, on GitHub's PR #117 page, "Files changed", at `05db2784efee7bf0edcff7f31bd7f73b76e1a78c`:
+- **Device and material:** the owner, on GitHub's PR #117 page, "Files changed", at `1fc2b6e25c53845f2723edaaaf67c1025bb8c2ad`:
   `README.md`'s Nextcloud section with the paragraph "A film is downloaded before casting…",
-  and FR-014 in `context/foundation/prd.md` (both last changed in `569da31`).
+  and FR-014 in `context/foundation/prd.md` (both last changed in `26b48d1`).
 - **Seen:** the owner confirmed the text in chat ("potwierdzam"). Reopened earlier the same day
-  because Phase 5 changed both files (accepted before at `907f31c`).
+  because Phase 5 changed both files (accepted before at `b683e05`).

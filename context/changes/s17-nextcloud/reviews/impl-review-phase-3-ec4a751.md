@@ -4,10 +4,10 @@
 - **Plan**: context/changes/s17-nextcloud/plan.md
 - **Scope**: Phase 3 (phases 1–4)
 - **Session**: fresh
-- **Base**: 4b5e5db (4b5e5db, the previous phase's last commit: Phase 2's impl-review fix F1)
-- **Head**: ec4a751 (ec4a751542949b842b9f76f8e589de8ed86280c9, current HEAD)
-- **Worktree**: included(context/changes/s17-nextcloud/plan.md) — the Progress SHA write-back ` — ec4a751` on rows 3.1–3.4 only; no other local changes
-- **Checks ran at**: ec4a751 (current checkout; the included change is plan bookkeeping only)
+- **Base**: 12742a0 (12742a0, the previous phase's last commit: Phase 2's impl-review fix F1)
+- **Head**: 13d63b1 (13d63b111a2adf97194497600935bd0deba0f509, current HEAD)
+- **Worktree**: included(context/changes/s17-nextcloud/plan.md) — the Progress SHA write-back ` — 13d63b1` on rows 3.1–3.4 only; no other local changes
+- **Checks ran at**: 13d63b1 (current checkout; the included change is plan bookkeeping only)
 - **Manual acceptance**: 0 of 11 confirmed — pending: 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15
 - **Date**: 2026-11-24
 - **Verdict**: APPROVED
@@ -52,7 +52,7 @@
 
 ## Review Notes
 
-- **Bookkeeping in diff**: context/changes/s17-nextcloud/plan.md (committed in ec4a751: rows 3.1–3.4 ticked; worktree: their ` — ec4a751` suffixes).
+- **Bookkeeping in diff**: context/changes/s17-nextcloud/plan.md (committed in 13d63b1: rows 3.1–3.4 ticked; worktree: their ` — 13d63b1` suffixes).
 - **Plan drift**: `app.js` / `index.html` gate — MATCH: `SOURCES`/`GATES` entries, `serverInput` prefilled once from `detail.server` (and never over what the owner typed), `connecting()` accepts `login`, the hint line, the link with `target="_blank"`, **Copy link** copying `login_url`, **Cancel**, minutes left, the refusal in `gateNote` (lesson "A message from a user action is not owned by the status poll" respected), and the app-password note. Disconnect — MATCH: the list header and the expired gate (re-review F10), for all four sources; it clears the list, the selection tiles, `_verified` and the chooser, refreshes, and shows the gate; `revoke_error` is shown on the gate. Date, paging and failed navigation — MATCH: `metaOf` and `metaTitle` for Nextcloud only (both tile kinds bind the tooltip); Load more appends folders, once per id; `openFolder` replaces path, items, folders and crumbs only after a successful answer; `nextcloud_unauthorized` is in `AUTH_CODES`. Tests — MATCH: all 12 named tests exist. `tests/ui_driver.js` gains `bodies` and the copied text: test infrastructure for the named tests, not scope creep. No unplanned files.
 - **Extra guard, beneficial**: `loadList` drops an answer whose list was deleted by a Disconnect meanwhile (`this.lists[name] !== l`), on success and on failure.
 - **Race checked, not a finding**: Disconnect writes its answer into `status.sources` while a poll may be in flight. A node run with a poll held across a Google Photos Disconnect showed the stale `connected` status landing and one extra list GET, which healed on the next poll (`picks_seq` changes; the other sources answer `no_token`, which is in `AUTH_CODES`). The driver hands the same status object back on every poll, so a test must set a new `status` step before the held poll to see this.
