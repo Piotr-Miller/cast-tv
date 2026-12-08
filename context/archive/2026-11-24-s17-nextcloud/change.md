@@ -1,10 +1,11 @@
 ---
 change_id: s17-nextcloud
 title: "Cast photos and videos from a Nextcloud server"
-status: implementing
+status: archived
+outcome: completed
 created: 2026-11-24
 updated: 2026-12-08
-archived_at: null
+archived_at: 2026-12-08T21:42:31Z
 ---
 
 ## Notes
