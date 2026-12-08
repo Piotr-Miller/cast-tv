@@ -5,7 +5,7 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 
 ## Where it stands
 
-- **S-17 Nextcloud** is on branch `s17-nextcloud`, draft PR #117. Phases 1-5 are implemented;
+- **S-17 Nextcloud** is on branch `s17-nextcloud`, PR #117 (ready). Phases 1-5 are implemented;
   Phase 5 (2026-11-25, `569da31`) downloads a Nextcloud film before casting, because the owner's
   OM films (HEVC 4K60, ~134 Mbit/s) stalled through the relay on the laptop's Wi-Fi and played
   smoothly from disk (`research.md`, rows 3.9 and 5.4, measurements M1-M3).
