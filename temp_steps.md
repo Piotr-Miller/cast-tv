@@ -1,4 +1,4 @@
-# Next steps (2026-12-08, S-17 Nextcloud merged and archived; the archive PR next)
+# Next steps (2026-12-08, v0.7.0 released with Nextcloud; the first start and the next roadmap item)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -14,7 +14,9 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 - **CI on Windows:** `test_fresh_sign_in_revokes_the_replaced_password` had failed on
   `windows-latest` since 2026-11-25: Windows resolves `localhost` to `::1` first and waits about
   2 s per refused connect to the IPv4-only fake. Fixed in the test (`747a8fe`); not an app bug.
-- **No release yet** with Nextcloud: v0.6.0 (2026-11-22) is the latest.
+- **v0.7.0 is released** (2026-12-08, tag on `2234aa3`, release run 48170361774): the Nextcloud
+  tab. Files `cast-tv-linux-x64` (155,818,200 B) and `cast-tv-windows-x64.exe` (18,627,584 B,
+  SHA-256 `b73c607c…`).
 - **Fedora and Windows 11 are a dual boot on one laptop:** every switch is a reboot.
 - **The TV** allows DLNA per client (Settings → General → Device Connection Manager → Device List).
 - **Measuring on Windows:** check first that `TiWorker` (Windows servicing) is idle.
@@ -25,8 +27,12 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
    archive, roadmap S-17 → done, this file) with **Rebase and merge**. — 2026-12-08, PR #118.
 - [x] 2. After 1: Claude fixes `archive_commit` in the archived `change.md` (the rebase gives the
    archive commit a new SHA), as for S-16 in PR #113. — 2026-12-08, aa9af1e → 3c864e4.
-- [ ] 3. The owner decides whether to release Nextcloud now (`v0.7.0`: Claude opens
+- [x] 3. The owner decides whether to release Nextcloud now (`v0.7.0`: Claude opens
    `chore(release): cast-tv 0.7.0`, the owner merges it, then the tag on main), or later.
+   — 2026-12-08, PR #120, tag v0.7.0 on 2234aa3, release run 48170361774 green.
+- [ ] 3a. The first start of the published files: download each from the GitHub release v0.7.0
+   and start it once on its system (`--version` prints `0.7.0`; a new cache folder
+   `0.7.0-gh48170361774.1`; on Windows the firewall asks once). Windows and Fedora.
 - [ ] 4. The owner picks the next roadmap item: S-19 (film thumbnails made by cast-tv, Nextcloud
    first) or S-14 (Google TV / Chromecast), both proposed.
 
