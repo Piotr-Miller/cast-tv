@@ -25,9 +25,9 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 - [x] 2. The owner, on GitHub, PR #117 → **Files changed**: read `README.md`'s Nextcloud section
    (the new paragraph "A film is downloaded before casting…") and FR-014 in
    `context/foundation/prd.md`, and confirm them to Claude (row 4.2). — 2026-11-25, accepted.
-- [ ] 3. The owner: restart the laptop and choose **Windows 11** in the boot menu (Fedora and
+- [x] 3. The owner: restart the laptop and choose **Windows 11** in the boot menu (Fedora and
    Windows are a dual boot; nothing else is left on Fedora).
-- [ ] 4. The owner, in a PowerShell window, fetch the branch and install the new dependency
+- [x] 4. The owner, in a PowerShell window, fetch the branch and install the new dependency
    (S-17 added `defusedxml`, which the Windows `.venv` does not have yet):
 
    ```powershell
@@ -37,8 +37,8 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
    ```
 
    The last line ends with `Successfully installed … defusedxml-…` (or says it is already
-   satisfied).
-- [ ] 5. The owner: start Claude Code in `C:\Source\cast-tv` and write "co dalej".
+   satisfied). — 2026-12-08, Claude ran it; `defusedxml` 0.7.1.
+- [x] 5. The owner: start Claude Code in `C:\Source\cast-tv` and write "co dalej". — 2026-12-08.
 - [ ] 6. Row 3.15, Claude drives the window and the owner signs in: start this branch's cast-tv
    window (`.venv\Scripts\python -m castlib -d`); on the **Nextcloud** tab type the server
    address, click **Connect**, click the link (or **Copy link** and paste into Edge); the owner
