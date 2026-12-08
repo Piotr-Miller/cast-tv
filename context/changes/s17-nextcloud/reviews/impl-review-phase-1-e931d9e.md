@@ -5,9 +5,9 @@
 - **Scope**: Phase 1 (phases 1–4)
 - **Session**: fresh
 - **Base**: d15ca6ae424dcffa7aad0dde6eac06416803a576 (merge-base with origin/main; change base for Phase 1)
-- **Head**: e931d9ecf83313f3f7f34185f9112446f0769d35
+- **Head**: 66ca9bef4c54455340455efa0954f46100e2d199
 - **Worktree**: included(context/changes/s17-nextcloud/plan.md) — existing SHA write-back for rows 1.1–1.3; no other local changes existed at the review boundary
-- **Checks ran at**: e931d9ecf83313f3f7f34185f9112446f0769d35 (current checkout; included plan bookkeeping only)
+- **Checks ran at**: 66ca9bef4c54455340455efa0954f46100e2d199 (current checkout; included plan bookkeeping only)
 - **Manual acceptance**: none planned for Phase 1
 - **Date**: 2026-11-24
 - **Verdict**: NEEDS ATTENTION
@@ -93,7 +93,7 @@
 - **Bookkeeping in diff**: context/changes/s17-nextcloud/change.md, context/changes/s17-nextcloud/frame.md, context/changes/s17-nextcloud/plan-brief.md, context/changes/s17-nextcloud/plan.md, context/changes/s17-nextcloud/research.md, context/changes/s17-nextcloud/reviews/plan-review.md.
 - **Scope comparison**: All planned Phase 1 production/dependency/release paths and fixtures were implemented. `tests/test_api.py` is an additional, justified registry-expectation update. No scope creep. Phases 2–4 were not reviewed as implemented work; their missing UI/probe/docs changes are not findings.
 - **Lessons**: All 6 of 6 ledger entries were read as required by AGENTS.md; 4 apply to this review's session baseline, acceptance audit, setup/error behavior, and secret handling. The owner-step and polled-UI rules were considered; there is no Phase 1 manual instruction or UI implementation to assess against them.
-- **Progress**: Rows 1.1–1.3 carry ancestor `e931d9e`; row 1.4 is still pending, so Phase 1 has not completed every automated gate. No malformed n/a marks or unproven checked automated rows remain in the included plan. Other phases are pending. `change.md` remains `implementing`, appropriate for this phase-scoped review.
+- **Progress**: Rows 1.1–1.3 carry ancestor `66ca9be`; row 1.4 is still pending, so Phase 1 has not completed every automated gate. No malformed n/a marks or unproven checked automated rows remain in the included plan. Other phases are pending. `change.md` remains `implementing`, appropriate for this phase-scoped review.
 - **Acceptance script**: `bash .agents/skills/rune-impl-review/scripts/acceptance-state.sh context/changes/s17-nextcloud/plan.md` exited 0. All 11 Phase 3 manual rows (3.5–3.15) and Phase 4 row 4.2 are `pending`; none belongs to the reviewed phase. No confirmed, stale, unverifiable, or n/a manual rows. Progress was not edited by this review.
 - **1.1**: `.venv/bin/python -m pytest tests/test_nextcloud.py` exited 0. Output: `35 passed in 2.91s`. Captured stdout/stderr: `/tmp/cast-tv-nextcloud-tests.pejvCm`.
 - **1.2**: `.venv/bin/python -m pytest` exited 0. Output: `710 passed, 6 skipped in 55.13s` (716 collected). Captured stdout/stderr: `/tmp/cast-tv-full-suite.ma987p`. Node UI tests ran; no UI files changed.
@@ -106,7 +106,7 @@
 ## Triage (2026-11-24)
 
 - **Owner decision**: “1 and apply all recommended fixes” — F1–F5 and their affected sibling paths were applied in the working tree. No commit or push was made by this review.
-- **Recorded revision**: The original verdict above still describes `e931d9ecf83313f3f7f34185f9112446f0769d35`; fixed decisions describe the subsequent uncommitted edits, not a new approval of that commit.
+- **Recorded revision**: The original verdict above still describes `66ca9bef4c54455340455efa0954f46100e2d199`; fixed decisions describe the subsequent uncommitted edits, not a new approval of that commit.
 - **Sibling scope**: Targeted fixes in GoPro, OneDrive and Google Photos address the same defect classes found in F1–F3. They are covered by `tests/test_source_races.py`; no unrelated source behavior was added.
 - **Disconnect ordering**: Local Nextcloud state and its credential are detached under the source lock before best-effort remote revocation. The revoke uses the captured credential. Its late result cannot clear a newer sign-in or overwrite its revoke note. This intentionally refines the plan's sequential “revoke, then forget” implementation detail to make concurrent Disconnect safe; the observable completed-disconnect contract stays the same.
 - **Regression evidence**: 18 added Nextcloud cases failed against the original source, then all 53 Nextcloud tests passed. Sibling checks initially reproduced 8 failures; the existing Google Photos Disconnect guard passed the ninth case. The shared address tests also confirm malformed API input returns `bad_address` with HTTP 400.

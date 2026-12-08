@@ -6,11 +6,11 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 ## Where it stands
 
 - **S-17 Nextcloud** is on branch `s17-nextcloud`, PR #117 (ready). Phases 1-5 are implemented;
-  Phase 5 (2026-11-25, `569da31`) downloads a Nextcloud film before casting, because the owner's
+  Phase 5 (2026-11-25, `26b48d1`) downloads a Nextcloud film before casting, because the owner's
   OM films (HEVC 4K60, ~134 Mbit/s) stalled through the relay on the laptop's Wi-Fi and played
   smoothly from disk (`research.md`, rows 3.9 and 5.4, measurements M1-M3).
 - **Accepted on Fedora (2026-11-25):** rows 3.5-3.8, 3.10-3.14 and 5.4. Row 3.9 is n/a by owner
-  decision (replaced by 5.4). Full review F1-F7 fixed (`12823bd`, `907f31c`).
+  decision (replaced by 5.4). Full review F1-F7 fixed (`288fc5b`, `b683e05`).
 - **All manual rows accepted:** row 3.15 on Windows 11 on 2026-12-08 (`research.md`); PR #117 is ready.
 - **Film thumbnails:** the owner's Storage Share has `OC\Preview\Movie` enabled but no ffmpeg,
   and konsoleH's occ list cannot set `preview_ffmpeg_path`. The owner chose a separate change:
