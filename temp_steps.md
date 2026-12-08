@@ -21,10 +21,10 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 
 ## Next
 
-- [ ] 1. The owner merges the PR of branch `s17-after-merge` (SHAs rewritten from main, the
-   archive, roadmap S-17 → done, this file) with **Rebase and merge**.
-- [ ] 2. After 1: Claude fixes `archive_commit` in the archived `change.md` (the rebase gives the
-   archive commit a new SHA), as for S-16 in PR #113.
+- [x] 1. The owner merges the PR of branch `s17-after-merge` (SHAs rewritten from main, the
+   archive, roadmap S-17 → done, this file) with **Rebase and merge**. — 2026-12-08, PR #118.
+- [x] 2. After 1: Claude fixes `archive_commit` in the archived `change.md` (the rebase gives the
+   archive commit a new SHA), as for S-16 in PR #113. — 2026-12-08, aa9af1e → 3c864e4.
 - [ ] 3. The owner decides whether to release Nextcloud now (`v0.7.0`: Claude opens
    `chore(release): cast-tv 0.7.0`, the owner merges it, then the tag on main), or later.
 - [ ] 4. The owner picks the next roadmap item: S-19 (film thumbnails made by cast-tv, Nextcloud
