@@ -3,7 +3,7 @@ project: cast-tv
 version: 1
 status: active
 created: 2026-09-19
-updated: 2026-11-24
+updated: 2026-12-08
 prd_version: 1
 main_goal: personal-use-then-share
 top_blocker: time
@@ -49,7 +49,7 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-14 | (proposed) | cast to Google TV and Chromecast devices, not only DLNA TVs | S-02 | — | proposed |
 | S-15 | s15-share-link-album | cast an album from a share link | S-09 | FR-012 | parked (2026-10-15): the picker covers the owner's own albums |
 | S-16 | s16-faster-start | start the release file faster (and smaller, if it can be), especially on Linux | S-12 | NFR platforms | done |
-| S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | in-progress |
+| S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
 | S-19 | (not opened) | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | proposed |
 
 ## Streams
@@ -243,7 +243,7 @@ plan. The ideas under each are starting points, not findings.
 - **Phase:** phase:post-mvp
 - **Change:** `context/changes/s17-nextcloud/`
 - **Change ID:** s17-nextcloud
-- **Status:** in-progress
+- **Status:** done
 - **Prerequisites:** S-04 (the OneDrive tab is the pattern); **PRD:** FR-014, FR-015.
 - **Owner's decisions (2026-11-24):** Nextcloud and a local-folder source are two separate
   changes, Nextcloud first; the local-folder change (later, s18) allows only folders the owner
@@ -313,3 +313,4 @@ None open. (Archiving `cloud-source-ui` was answered on 2026-09-20, #32.)
 - **S-13: connect GoPro without copying a token by hand** — Archived 2026-10-26 → `context/archive/2026-09-20-s13-gopro-auth/`. Lesson: —.
 - **S-12: run cast-tv as a desktop window on Windows and Linux, not only a browser tab** — Archived 2026-11-18 → `context/archive/2026-10-15-s12-desktop-window/`. Lesson: —.
 - **S-16: start the release file faster (and smaller, if it can be), especially on Linux** — Archived 2026-11-22 → `context/archive/2026-11-18-s16-faster-start/`. The release is a Nuitka onefile cached per build: warm start 0.706 (Fedora) and 0.734 (Windows) of PyInstaller's. Lesson: —.
+- **S-17: browse a Nextcloud server and cast its photos and videos; disconnect any tab** — Archived 2026-12-08 → `context/archive/2026-11-24-s17-nextcloud/`. Lesson: —.
