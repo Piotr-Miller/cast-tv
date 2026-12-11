@@ -87,6 +87,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------- replies
     def _json(self, status, obj, headers=()):
+        redact = getattr(self, "lan_redact", None)   # set per /api request for a non-loopback client
+        if redact is not None:
+            obj = redact(obj)
         body = json.dumps(obj).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")

@@ -43,7 +43,8 @@ def test_status_shape(app):
     assert d["sources"] == {"gopro": {"state": "disconnected", "detail": {"stored": False}},
                             "onedrive": {"state": "disconnected", "detail": {"stored": False}},
                             "gphotos": {"state": "disconnected", "detail": {"stored": False}},
-                            "nextcloud": {"state": "disconnected", "detail": {"stored": False}}}
+                            "nextcloud": {"state": "disconnected", "detail": {"stored": False}},
+                            "folders": {"state": "disconnected", "detail": {"roots": []}}}
     assert d["session"] == []
     assert isinstance(d["addresses"], list) and d["errors"] == 0 and d["errors_seq"] == 0
     assert d["settings"]["interval"] == 8
