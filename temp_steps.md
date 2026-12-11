@@ -1,4 +1,4 @@
-# Next steps (2026-12-08, v0.7.0 released with Nextcloud; the first start and the next roadmap item)
+# Next steps (2026-12-11, v0.7.0 started on Windows and Fedora; the next roadmap item)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -30,11 +30,14 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 - [x] 3. The owner decides whether to release Nextcloud now (`v0.7.0`: Claude opens
    `chore(release): cast-tv 0.7.0`, the owner merges it, then the tag on main), or later.
    — 2026-12-08, PR #120, tag v0.7.0 on 2234aa3, release run 48170361774 green.
-- [ ] 3a. The first start of the published files: download each from the GitHub release v0.7.0
+- [x] 3a. The first start of the published files: download each from the GitHub release v0.7.0
    and start it once on its system (`--version` prints `0.7.0`; a new cache folder
    `0.7.0-gh48170361774.1`; on Windows the firewall asks once). Windows and Fedora. Windows
    done 2026-12-09: SHA-256 matches, `--version` 0.7.0, cache `0.7.0-gh48170361774.1`, TV ready,
-   a photo cast to the TV (owner: "zadziałało"). **Left: the Linux file on Fedora.**
+   a photo cast to the TV (owner: "zadziałało"). Fedora done 2026-12-11: `cast-tv-linux-x64`
+   155,818,200 B, SHA-256 `db1eacc8…` matches the release, `--version` 0.7.0, cache
+   `0.7.0-gh48170361774.1`, TV ready, a HEIC photo from OneDrive cast to the TV
+   (`HEIC → JPEG · on screen`; owner: "tak").
 - [ ] 4. The owner picks the next roadmap item: S-19 (film thumbnails made by cast-tv, Nextcloud
    first) or S-14 (Google TV / Chromecast), both proposed.
 
