@@ -1,0 +1,12 @@
+---
+change_id: s18-local-folder
+title: "Films and photos from folders on disk the owner adds"
+status: implementing
+created: 2026-12-11
+updated: 2026-12-11
+archived_at: null
+---
+
+## Notes
+
+A local-folder source in cast-tv: the owner adds folders on disk and casts their films (and photos) from a tab. Owner's decisions 2026-11-24 (roadmap S-17 block): separate change after Nextcloud; only folders the owner adds; browsable only from the window or localhost, never from the phone. Owner's request 2026-12-11: "oprócz Nextcloud chcę mieć możliwość wskazać folder na dysku - czyli kolejne źródło filmów".

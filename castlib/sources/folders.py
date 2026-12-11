@@ -1,0 +1,315 @@
+"""Folders on this computer that the owner added: browsed and cast from this computer only.
+
+The owner's rule (2026-11-24): only folders the owner adds, browsable only
+from the window or a browser on localhost, never from the phone. This source
+declares ``host_only``; the API refuses every Folders route, and casts and
+shows naming it, to a client whose address is not loopback, and redacts
+Folders items and errors in every answer to such a client (``api.redact_for_lan``).
+
+Roots are stored by real path in ``folders.json`` under a short id (the first
+hex digits of the SHA-256 of the normalised real path). A folder id in a
+listing is ``<root id>`` or ``<root id>/<relative path>``; a file id is an
+HMAC of the file's real path under a key made for this run, so the same file
+keeps its id across refreshes and under overlapping roots, and no id carries
+a path. Every lookup joins the relative path to its root, resolves symlinks,
+and refuses anything whose real path is not the root or below it.
+"""
+from __future__ import annotations
+
+import collections
+import hashlib
+import hmac
+import io
+import json
+import os
+import secrets
+import stat
+import threading
+import time
+
+from castlib import config, photos   # photos registers the HEIF opener with Pillow
+from castlib.errors import ConfigError, NotMedia
+from castlib.items import MediaItem
+from castlib.media import MIME, is_allowed_photo, kind_of_extension
+from castlib.sources.base import Entry, Folder, Listing
+
+NAME = "folders"
+FILE = "folders.json"
+PAGE_SIZE = 200
+SNAPSHOTS = 8
+THUMB_SIZE = 512
+THUMB_CACHE = 200
+THUMB_READ_LIMIT = 200 * 1024 * 1024      # as photos.FETCH_LIMIT: larger photos keep the placeholder
+ROOT_CRUMB = {"id": "", "name": "Folders"}
+
+
+def _norm(path: str) -> str:
+    return os.path.normcase(os.path.realpath(path))
+
+
+def _root_id(real: str) -> str:
+    return hashlib.sha256(os.path.normcase(real).encode("utf-8", "surrogatepass")).hexdigest()[:12]
+
+
+def _inside(real: str, root_real: str) -> bool:
+    a, b = os.path.normcase(real), os.path.normcase(root_real)
+    try:
+        return os.path.commonpath([a, b]) == b
+    except ValueError:                      # different drives on Windows
+        return False
+
+
+def _hidden(entry) -> bool:
+    if entry.name.startswith("."):
+        return True
+    attrs = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0))
+
+
+def _castable(name: str):
+    """``(kind, mime)`` for a film or a photo the TV is sent, else ``None``."""
+    ext = os.path.splitext(name)[1].lower()
+    kind = kind_of_extension(ext)
+    mime = MIME.get(ext)
+    if kind == "video":
+        return kind, mime
+    if kind == "photo" and is_allowed_photo(mime):
+        return kind, mime
+    return None
+
+
+def _bad_rel(rel: str) -> bool:
+    if rel.startswith(("/", "\\")) or "\\" in rel:
+        return True
+    if any(ord(c) < 32 or ord(c) == 127 for c in rel):
+        return True
+    return any(seg in ("", ".", "..") for seg in rel.split("/"))
+
+
+class FoldersSource:
+    name = NAME
+    host_only = True
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._key = secrets.token_bytes(32)                         # this run's file-id key
+        self._files: dict[str, tuple[str, str, str]] = {}           # token -> (real path, kind, mime)
+        self._snapshots: collections.OrderedDict = collections.OrderedDict()
+        self._thumbs: collections.OrderedDict = collections.OrderedDict()
+        self._roots = self._load()
+
+    # ------------------------------------------------------------ storage
+    def _path(self) -> str:
+        return os.path.join(config.config_dir(), FILE)
+
+    def _load(self) -> list[dict]:
+        try:
+            with open(self._path(), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return []
+        roots = data.get("roots") if isinstance(data, dict) else None
+        out = []
+        for r in roots or []:
+            if isinstance(r, dict) and isinstance(r.get("path"), str) and isinstance(r.get("id"), str):
+                out.append({"id": r["id"], "path": r["path"],
+                            "name": r.get("name") or os.path.basename(r["path"]) or r["path"]})
+        return out
+
+    def _save(self) -> None:
+        config.write_json(self._path(), {"version": 1, "roots": self._roots})
+
+    def _root(self, root_id: str) -> dict | None:
+        for r in self._roots:
+            if r["id"] == root_id:
+                return r
+        return None
+
+    def _forget_cached(self) -> None:
+        self._snapshots.clear()
+        self._thumbs.clear()
+
+    # --------------------------------------------------------- the contract
+    def status(self) -> dict:
+        with self._lock:
+            roots = [{"id": r["id"], "name": r["name"], "path": r["path"],
+                      "missing": not os.path.isdir(r["path"])} for r in self._roots]
+        return {"state": "connected" if roots else "disconnected", "detail": {"roots": roots}}
+
+    def connect(self, params: dict) -> dict:
+        """Add the folder at ``params["path"]``: absolute, existing, a directory, not added already."""
+        raw = params.get("path") if isinstance(params, dict) else None
+        if not isinstance(raw, str) or not raw.strip():
+            raise ConfigError("bad_path", "Type the full path of a folder on this computer.", source=NAME)
+        raw = os.path.expanduser(raw.strip().strip('"'))
+        if "\x00" in raw or not os.path.isabs(raw):
+            raise ConfigError("bad_path", "Give the folder's full path (it starts with / or a drive letter).",
+                              source=NAME)
+        real = os.path.realpath(raw)
+        if not os.path.isdir(real):
+            raise ConfigError("not_a_folder", "%s is not a folder on this computer." % raw, source=NAME)
+        rid = _root_id(real)
+        with self._lock:
+            if self._root(rid) is not None:
+                raise ConfigError("already_added", "%s is already in the list." % real, source=NAME)
+            self._roots.append({"id": rid, "path": real, "name": os.path.basename(real.rstrip("/\\")) or real})
+            self._save()
+        return self.status()
+
+    def remove(self, params: dict) -> dict:
+        rid = params.get("root") if isinstance(params, dict) else None
+        with self._lock:
+            before = len(self._roots)
+            self._roots = [r for r in self._roots if r["id"] != rid]
+            if len(self._roots) == before:
+                raise NotMedia("not_found", "That folder is not in the list.", source=NAME)
+            self._save()
+            self._forget_cached()
+        return self.status()
+
+    def disconnect(self) -> None:
+        with self._lock:
+            self._roots = []
+            self._save()
+            self._forget_cached()
+
+    # ------------------------------------------------------------ listing
+    def _locate(self, path: str) -> tuple[dict, str, str]:
+        """``(root, rel, real dir)`` for a folder id, or ``NotMedia``."""
+        rid, _, rel = path.partition("/")
+        if rel and _bad_rel(rel):
+            raise NotMedia("bad_path", "That is not a folder in the list.", source=NAME)
+        with self._lock:
+            root = self._root(rid)
+        if root is None:
+            raise NotMedia("not_found", "That folder is not in the list.", source=NAME)
+        real = os.path.realpath(os.path.join(root["path"], *rel.split("/")) if rel else root["path"])
+        if not _inside(real, root["path"]) or not os.path.isdir(real):
+            raise NotMedia("not_found", "%s is not there any more." % (rel or root["name"]), source=NAME)
+        return root, rel, real
+
+    def _token(self, real: str) -> str:
+        return hmac.new(self._key, os.path.normcase(real).encode("utf-8", "surrogatepass"),
+                        hashlib.sha256).hexdigest()[:24]
+
+    def _snapshot(self, root: dict, rel: str, real: str):
+        folders, files = [], []
+        try:
+            entries = list(os.scandir(real))
+        except OSError as e:
+            raise NotMedia("folder_unreadable", "Could not read %s: %s" % (rel or root["name"], e.strerror),
+                           source=NAME)
+        for e in entries:
+            try:
+                if _hidden(e):
+                    continue
+                target = os.path.realpath(e.path)
+                if not _inside(target, root["path"]):        # a symlink out of the added folder
+                    continue
+                if os.path.isdir(target):
+                    folders.append((e.name, root["id"] + "/" + (rel + "/" if rel else "") + e.name))
+                    continue
+                cast = _castable(e.name)
+                if cast is None or not os.path.isfile(target):
+                    continue
+                st = os.stat(target)
+            except OSError:
+                continue
+            token = self._token(target)
+            with self._lock:
+                self._files[token] = (target, cast[0], cast[1])
+            files.append(Entry(source=NAME, id=token, name=e.name, kind=cast[0], size=st.st_size,
+                               date=time.strftime("%Y-%m-%d", time.localtime(st.st_mtime)), mime=cast[1],
+                               thumb=("/api/sources/%s/thumb/%s" % (NAME, token)) if cast[0] == "photo" else None))
+        folders.sort(key=lambda f: f[0].casefold())
+        files.sort(key=lambda f: f.name.casefold())
+        return [Folder(id=fid, name=name) for name, fid in folders], files
+
+    def _crumbs(self, root: dict, rel: str) -> list:
+        crumbs = [dict(ROOT_CRUMB), {"id": root["id"], "name": root["name"]}]
+        acc = ""
+        for seg in rel.split("/") if rel else []:
+            acc = acc + "/" + seg if acc else seg
+            crumbs.append({"id": root["id"] + "/" + acc, "name": seg})
+        return crumbs
+
+    def list(self, path: str | None = None, page: str | None = None) -> Listing:
+        if not path:
+            with self._lock:
+                roots = list(self._roots)
+            return Listing(folders=[Folder(id=r["id"], name=r["name"]) for r in roots], crumbs=[dict(ROOT_CRUMB)])
+        offset = 0
+        if page:
+            if not page.isdigit():
+                raise NotMedia("bad_page", "That page does not exist.", source=NAME)
+            offset = int(page)
+        root, rel, real = self._locate(path)
+        with self._lock:
+            snap = self._snapshots.get(path) if offset else None
+        if snap is None:
+            snap = self._snapshot(root, rel, real)
+            with self._lock:
+                self._snapshots[path] = snap
+                self._snapshots.move_to_end(path)
+                while len(self._snapshots) > SNAPSHOTS:
+                    self._snapshots.popitem(last=False)
+        folders, files = snap
+        chunk = files[offset:offset + PAGE_SIZE]
+        nxt = str(offset + PAGE_SIZE) if offset + PAGE_SIZE < len(files) else None
+        return Listing(items=chunk, folders=folders if offset == 0 else [], next=nxt,
+                       crumbs=self._crumbs(root, rel))
+
+    # ------------------------------------------------------------- casting
+    def _known(self, token: str) -> tuple[str, str, str]:
+        with self._lock:
+            known = self._files.get(token)
+            roots = [r["path"] for r in self._roots]
+        if known is None or not any(_inside(known[0], r) for r in roots):
+            raise NotMedia("not_found", "That file is not in an added folder.", source=NAME, item=token)
+        return known
+
+    def resolve(self, source_id: str, quality: str = "auto") -> MediaItem:
+        real, kind, mime = self._known(source_id)
+        name = os.path.basename(real)
+        try:
+            st = os.stat(real)
+        except OSError:
+            raise NotMedia("not_found", "%s is not there any more." % name, source=NAME, item=source_id)
+        if not stat.S_ISREG(st.st_mode) or _norm(real) != os.path.normcase(real):
+            raise NotMedia("not_found", "%s is not there any more." % name, source=NAME, item=source_id)
+        return MediaItem(kind=kind, title=os.path.splitext(name)[0], mime=mime, source=NAME,
+                         source_id=source_id, path=real, size=st.st_size,
+                         version="%d:%d" % (int(st.st_mtime), st.st_size))
+
+    def thumb(self, source_id: str):
+        return None                         # thumbnails come as bytes: thumb_bytes
+
+    def thumb_bytes(self, source_id: str) -> tuple[bytes, str] | None:
+        """A JPEG of at most ``THUMB_SIZE`` px for a photo; ``None`` for a film or a photo that fails."""
+        try:
+            real, kind, _ = self._known(source_id)
+        except NotMedia:
+            return None
+        if kind != "photo":
+            return None
+        with self._lock:
+            hit = self._thumbs.get(source_id)
+            if hit is not None:
+                self._thumbs.move_to_end(source_id)
+                return hit, "image/jpeg"
+        try:
+            if os.path.getsize(real) > THUMB_READ_LIMIT:
+                return None
+            with photos.Image.open(real) as im:
+                im = photos.ImageOps.exif_transpose(im)
+                im.thumbnail((THUMB_SIZE, THUMB_SIZE))
+                buf = io.BytesIO()
+                im.convert("RGB").save(buf, "JPEG", quality=85)
+        except Exception:
+            return None
+        data = buf.getvalue()
+        with self._lock:
+            self._thumbs[source_id] = data
+            while len(self._thumbs) > THUMB_CACHE:
+                self._thumbs.popitem(last=False)
+        return data, "image/jpeg"
