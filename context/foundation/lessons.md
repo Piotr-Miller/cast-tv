@@ -1,6 +1,6 @@
 # Lessons Learned
 
-> Append-only register of recurring rules and patterns. Re-read at start by /10x-frame, /10x-research, /10x-plan, /10x-plan-review, /10x-implement, /10x-impl-review.
+> Register of recurring rules and patterns, advisory unless the user or the project instructions make one mandatory. Superseded entries are marked, never deleted. Re-read at start by /rune-frame, /rune-research, /rune-plan, /rune-plan-review, /rune-implement, /rune-impl-review.
 
 ## A ticked manual row needs a written observation
 
