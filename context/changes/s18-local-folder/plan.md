@@ -479,7 +479,7 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Automated
 
-- [ ] 3.1 The full test suite still passes
+- [x] 3.1 The full test suite still passes
 
 #### Manual
 

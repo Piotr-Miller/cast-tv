@@ -50,12 +50,13 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-15 | s15-share-link-album | cast an album from a share link | S-09 | FR-012 | parked (2026-10-15): the picker covers the owner's own albums |
 | S-16 | s16-faster-start | start the release file faster (and smaller, if it can be), especially on Linux | S-12 | NFR platforms | done |
 | S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
+| S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | in-progress |
 | S-19 | (not opened) | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | proposed |
 
 ## Streams
 
 - **Casting core** (B-00, F-01, S-01, S-02, S-11, S-14): discovery, the server, the relay, photos, the supervisor.
-- **Sources** (S-03, S-04, S-05, S-09, S-10, S-13, S-15, S-17, S-19): one tab each, each behind its own connection.
+- **Sources** (S-03, S-04, S-05, S-09, S-10, S-13, S-15, S-17, S-18, S-19): one tab each, each behind its own connection.
 - **Platforms & install** (S-06, S-07, S-08, S-12): Fedora, Windows 11, the standalone release.
 
 ## Baseline
@@ -258,11 +259,26 @@ plan. The ideas under each are starting points, not findings.
   signed-in tab, and these documents. The Fedora and Windows rows of Phase 3 (the real server,
   the TV, the phone) are still to run.
 
+### S-18: Films and photos from folders on disk
+
+- **Phase:** phase:post-mvp
+- **Change:** `context/changes/s18-local-folder/`
+- **Change ID:** s18-local-folder
+- **Status:** in-progress
+- **Prerequisites:** S-17 (the Nextcloud tab is the pattern); **PRD:** FR-016.
+- **Owner's decisions:** only folders the owner adds, browsable only from the window or
+  `localhost`, never from the phone (2026-11-24); films and photos, added by the system dialog or
+  a typed path, the whole subfolder tree, a film placeholder until S-19, the phone sees names
+  only (2026-12-11).
+- **Built (Phases 1-3):** the Folders source and its loopback-only gate, the tab with the folder
+  dialog, Remove and Remove all folders, and these documents. Fedora rows with the TV and the
+  phone passed on 2026-12-12; the Windows row is still to run.
+
 ### S-19: Film thumbnails made by cast-tv
 
 - **Phase:** phase:post-mvp
 - **Status:** proposed
-- **Prerequisites:** S-17; **PRD:** FR-014.
+- **Prerequisites:** S-17; **PRD:** FR-014. Folders films (S-18) get the same frame.
 - **Owner's words (2026-11-25):** "miniaturki filmów mov z cast-tv nie mają podglądu" ("the MOV
   films' thumbnails in cast-tv have no preview"); the owner chose a separate change, with cast-tv
   making the thumbnail itself.
@@ -284,7 +300,7 @@ None open. (Archiving `cloud-source-ui` was answered on 2026-09-20, #32.)
 
 - Google verification (S-10), code signing for the `.exe`, installers (MSI, rpm, AppImage),
   auto-update, macOS.
-- Audio casting from the UI; browsing local folders from the UI (exposure); a background service.
+- Audio casting from the UI; a background service.
 - Albums from share links (S-15), 2026-10-15: the picker already selects the owner's own albums;
   other people's albums would rest on undocumented page data.
 

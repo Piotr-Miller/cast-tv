@@ -149,6 +149,14 @@ or create cloud projects.
   on this computer at once. On Nextcloud it then asks the server to revoke cast-tv's app
   password, best effort: when the server does not confirm, the tab says the entry may remain
   under the server's Settings → Security (`s17-nextcloud`).
+- FR-016: The Folders tab casts films and photos from folders on disk that the owner added, by
+  the system folder dialog in the cast-tv window or by a typed path; each added folder is
+  browsable through its whole subfolder tree, and nothing outside an added folder is reachable.
+  The tab, its list and every Folders cast answer only this computer (the window or
+  `localhost`); a phone sees no Folders tab and, while a Folders cast or slideshow plays, only
+  the names and kinds of its items. Photos show thumbnails, HEIC included; films a placeholder
+  until S-19. The added folders persist in `folders.json` in the config dir
+  (`s18-local-folder`, 2026-12-11).
 
 ### Casting
 - FR-020: Video is served or relayed untouched with `Range`; expiring cloud URLs are re-resolved
@@ -180,13 +188,15 @@ or create cloud projects.
 
 - The UI has no accounts: whoever reaches this machine's own address (localhost, or its LAN
   address from a phone) can use it; cross-origin pages cannot.
+- One exception: the Folders source (FR-016) answers only requests from this computer's
+  loopback address; from the LAN its routes answer 403 and playback shows only item names.
 - Cloud credentials belong to the person running cast-tv and never leave their config dir.
 
 ## Non-Goals
 
 - No transcoding; audio codecs the TV cannot decode are reported, not converted.
 - No audio casting from the UI; no GIF or raw stills.
-- No browsing local folders from the UI.
+- No browsing local folders from a phone or another device (owner, 2026-11-24).
 - No Google OAuth verification for now (no domain; decision 2026-09-19).
 - No GoPro-sanctioned client: no publicly documented, self-serve sign-in for third-party
   applications was found (checked 2026-09-20); the connection is the person's own browser session.
