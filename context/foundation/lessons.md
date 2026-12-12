@@ -44,3 +44,10 @@
 - **Problem**: the error the user needed ("that link is to a photo") would vanish within 1.5 s of appearing on a connected tab, and PR #16's status change would have done the same on the gate. Found by reading the code while writing #16, not by a user losing the message.
 - **Rule**: a message set in answer to something the user did gets its own state (`linkNote`), cleared only by that action's next attempt; the poll may only write messages derived from server state.
 - **Applies to**: `castlib/ui/app.js`; any polled UI.
+
+## Look for a path in JSON text in its JSON form
+
+- **Context**: tests that check whether a filesystem path appears in, or is kept out of, a JSON answer (`json.dumps(...)` of `/api/status`, `/api/errors`, `/api/cast`), run on `windows-latest` as well as Linux. Seen twice on 2026-12-12: `tests/test_folders.py` (PR #124, fixed in `39d563d`) and `tests/test_api.py` `test_cast_and_stop_over_api` (PR #125).
+- **Problem**: `json.dumps` doubles a Windows path's backslashes, so the raw `str(path)` never occurs in the JSON text. `str(path) in json.dumps(...)` failed on `windows-latest` (PR #124's first CI run), and every `str(path) not in json.dumps(...)` leak check passed there without checking anything; in `test_api.py` that had been so since the test was written.
+- **Rule**: when a test looks for a path in JSON text, compare the path's JSON form, `json.dumps(str(path))[1:-1]`, or compare the decoded field instead of the text. A raw `str(path)` against `json.dumps(...)` is a finding.
+- **Applies to**: implement, impl-review
