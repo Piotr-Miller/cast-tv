@@ -1,9 +1,9 @@
 # cast-tv
 
-Put a video or a photo on a Samsung TV - from a local disk, a GoPro cloud library, OneDrive,
-Google Photos or a Nextcloud server - from Linux or Windows, with no app installed on the TV. A
-local web UI browses the four clouds, and the same process serves the media, so the phone on the couch can pick what
-plays on the big screen.
+Put a video or a photo on a Samsung TV - from a local disk, a GoPro cloud library, OneDrive, Google
+Photos or a Nextcloud server - from Linux or Windows, with no app installed on the TV. A local web
+UI browses the four clouds, and the same process serves the media, so the phone on the couch can
+pick what plays on the big screen.
 
 ```bash
 cast-tv                                # open the UI (and print the address for the phone)
@@ -202,16 +202,17 @@ time: to switch, press **Disconnect**, then type the other address.
 
 cast-tv gets an **app password** of its own, stored as `nextcloud.json` in the config directory
 (below) and sent only to the address you typed. The whole account is browsable by folder; only
-photos and videos are listed. Photo tiles carry the server's preview, HEIC included; films
-usually show a placeholder, since Nextcloud makes film previews only when its admin enabled them. Each tile shows the file's **last-modified
-date** on the server (the tooltip says so), which is not always the day it was taken.
+photos and videos are listed. Photo tiles carry the server's preview, HEIC included; films usually
+show a placeholder, since Nextcloud makes film previews only when its admin enabled them. Each tile
+shows the file's **last-modified date** on the server (the tooltip says so), which is not always
+the day it was taken.
 
 A **film is downloaded before casting** (the tile shows `downloading N%`), then the TV reads it
-from this computer's disk and the remote seeks as usual. Relayed straight from the server, a
-camera film of about 134 Mbit/s stopped every few seconds on a laptop on Wi-Fi, which then
-carries the film twice, in from the server and out to the TV; from the disk it played smoothly.
-At the 490 Mbit/s measured from one hosted server, a 490 MB film takes about 8 s to fetch. Downloads go to the same temporary
-folder, under the same limits, as Google Photos' originals (below).
+from this computer's disk and the remote seeks as usual. Relayed straight from the server, a camera
+film of about 134 Mbit/s stopped every few seconds on a laptop on Wi-Fi, which then carries the
+film twice, in from the server and out to the TV; from the disk it played smoothly. At the
+490 Mbit/s measured from one hosted server, a 490 MB film takes about 8 s to fetch. Downloads go to
+the same temporary folder, under the same limits, as Google Photos' originals (below).
 
 **Removing cast-tv's access.** Press **Disconnect** in the tab: cast-tv deletes `nextcloud.json`
 at once, then asks the server to revoke the app password. If the server does not confirm
@@ -395,11 +396,12 @@ are cast from the command line, and then show up in the UI for that session.
 
 ## Repository tooling
 
-`ai-toolkit setup` installs the authoring skills locally, from the version pinned in `.ai-toolkit/config.json`
-(1.23.0; the `install` field there is the exact command): the managed skills, the recovery channel and the Millrune
-loop (`rune-*`), as in lumina-clean-ai. None of it is tracked here - see `.gitignore`, which covers every path
-`setup` writes. The recovery channel and Millrune carry course-licensed material, so they live only in a local
-checkout and never enter this public repository.
+`ai-toolkit setup` installs the authoring skills locally, from the version pinned in
+`.ai-toolkit/config.json` (1.23.0; the `install` field there is the exact command): the managed
+skills, the recovery channel and the Millrune loop (`rune-*`), as in lumina-clean-ai. None of it is
+tracked here - see `.gitignore`, which covers every path `setup` writes. The recovery channel and
+Millrune carry course-licensed material, so they live only in a local checkout and never enter this
+public repository.
 
 Tests run on every pull request on `ubuntu-latest` and `windows-latest`
 (`.github/workflows/test.yml`); there is no TV in CI, so the cast lifecycle is covered with a
