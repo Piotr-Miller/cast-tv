@@ -93,10 +93,11 @@ it is the same UI. Started from a terminal, cast-tv prints the addresses there t
   before (remembered), or `-t` / `$CAST_TV`. Several renderers give a dropdown; none gives a
   banner that lists every network interface the search went out on and how many devices
   answered on each, with "search again" and a field for the TV's address.
-- **Four tabs**, each behind its own connection step - GoPro, OneDrive, Google Photos,
-  Nextcloud (setup below). Ticking items builds a selection that survives switching tabs, so one
-  slideshow can mix sources. A connected or expired tab has **Disconnect** (top of its list, or
-  under the button on its sign-in screen), which forgets that sign-in on this computer.
+- **Five tabs**, each behind its own connection step - GoPro, OneDrive, Google Photos,
+  Nextcloud and Folders (setup below; Folders only on this computer). Ticking items builds a
+  selection that survives switching tabs, so one slideshow can mix sources. A connected or expired
+  tab has **Disconnect** (top of its list, or under the button on its sign-in screen), which
+  forgets that sign-in on this computer.
 - **Casting** replaces whatever plays. **Start show** plays the selection in the order it was
   ticked: a photo holds for the interval (8 s by default, adjustable, remembered), a video plays
   to its end. Pause, next, previous and stop are in the slideshow bar.
@@ -114,6 +115,12 @@ second `cast-tv` while one runs brings its window to the front (or opens its UI 
 answer only requests whose `Host` is this machine and whose `Origin`, if any, matches it, so a web
 page open in the browser cannot drive the TV; media addresses carry a per-process token and are
 exact-match lookups.
+
+The **Folders** tab is the exception: it answers only this computer (the cast-tv window or
+`localhost`). From a phone or any other device, its list, its thumbnails and any cast or slideshow
+naming it are refused (403), and while a Folders item plays the phone sees only its name and kind,
+never its path. A forwarder running on this computer - `tailscale serve`, `ssh -L` and the like -
+makes a remote client look local, so do not run one while folders are added.
 
 ## Firewall
 
@@ -222,6 +229,23 @@ entry has a menu with **Revoke**. Revoking it there yourself works too: the next
 shows a banner over the last list, and **Connect again** signs in to the same server without
 retyping it.
 
+### Folders
+
+Films and photos from folders on this computer's disk. In the Folders tab, press **Choose
+folder…** (in the cast-tv window; it opens the system folder dialog) or type a folder's full path
+and press **Add**. Each added folder is a tile; open it to browse its whole tree of subfolders.
+Only photos and films cast-tv can send are listed; hidden files and folders are skipped. Photo
+tiles carry a thumbnail, HEIC included; films show a placeholder for now.
+
+The tab and everything in it work **only on this computer**: a phone opening the UI has no
+Folders tab (see *Exposure* above). Nothing outside an added folder can be reached, not even
+through a link inside it.
+
+The list of added folders is `folders.json` in the config directory (below). **Remove** on a
+folder's tile (press it twice) takes that folder off the list, and **Remove all folders** at the
+top of the list empties it; neither touches the files on disk. A folder that has gone missing (an
+unplugged drive) keeps its tile, marked *not found*.
+
 ### Google Photos
 
 Since 31 March 2025 the Library API only exposes items the user explicitly picks, so the tab
@@ -322,7 +346,7 @@ are served as they are. GIF, raw and other stills the TV cannot show are not lis
 
 | | Linux | Windows |
 | --- | --- | --- |
-| tokens, settings, `google-client.json`, `gopro-session.json` (session timing, never the token) | `~/.config/cast-tv` | `%APPDATA%\cast-tv` |
+| tokens, settings, `google-client.json`, `gopro-session.json` (session timing, never the token), `folders.json` (the added folders) | `~/.config/cast-tv` | `%APPDATA%\cast-tv` |
 | the gopro.com window's browser profile | `~/.config/cast-tv/gopro-browser` | `%APPDATA%\cast-tv\gopro-browser` |
 | that profile's HTTP cache | `~/.cache/cast-tv/gopro-browser-cache` | `%LOCALAPPDATA%\cast-tv\Cache\gopro-browser-cache` |
 | listing cache (metadata only) | `~/.cache/cast-tv` | `%LOCALAPPDATA%\cast-tv\Cache` |
@@ -391,8 +415,9 @@ verify that removal is safe or cannot remove it. You can delete build folders by
 cast-tv is fully closed. On Windows the firewall may ask again to allow a new build on private
 networks because the unpacked executable has a new path.
 
-**Local folders** are not browsable from the UI (anything on the LAN could list them); local files
-are cast from the command line, and then show up in the UI for that session.
+**Local folders** are browsable and castable only from this computer (the Folders tab), never
+from a phone. Local files cast from the command line still show up in the UI for that session.
+Folders films have no thumbnail yet (roadmap S-19).
 
 ## Repository tooling
 

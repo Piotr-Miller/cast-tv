@@ -28,6 +28,7 @@ from castlib.errors import CastError, ConfigError, NotMedia, TVError
 from castlib.platform import FirewallPolicy, StayAwake, firewall_advice, firewall_blocked, firewall_hint
 from castlib.server import Server
 from castlib.sources.gphotos import GPhotosSource
+from castlib.sources.folders import FoldersSource
 from castlib.sources.gopro import GoProSource
 from castlib.sources.local import LocalSource
 from castlib.sources.onedrive import OneDriveSource
@@ -186,7 +187,8 @@ class App:
         self.settings = Settings()
         self.local = LocalSource()
         self.sources: dict = {"gopro": GoProSource(), "onedrive": OneDriveSource(),
-                              "gphotos": GPhotosSource(), "nextcloud": NextcloudSource()}   # name -> Source
+                              "gphotos": GPhotosSource(), "nextcloud": NextcloudSource(),
+                              "folders": FoldersSource()}   # name -> Source
         for src in self.sources.values():
             if hasattr(src, "report"):          # a source's own refusal lands in Diagnostics (GoPro's first 401)
                 src.report = self.errors.push
@@ -643,6 +645,10 @@ class App:
         if src is None:
             raise NotMedia("unknown_source", "No such source: %s" % name, source=name)
         return src
+
+    def host_only_sources(self) -> set:
+        """Sources only this computer may browse or cast (``host_only``): the Folders tab."""
+        return {name for name, src in self.sources.items() if getattr(src, "host_only", False)}
 
     def resolve(self, source: str, source_id: str, quality: str = "auto"):
         if source == "local":

@@ -27,9 +27,44 @@ THUMB_LIMIT = 8 * 1024 * 1024
 THUMB_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")   # raster only: SVG can script
 THUMB_LOOSE = ("", "application/octet-stream", "binary/octet-stream")   # CDNs that do not name the type
 SHOW_CONTROLS = ("pause", "resume", "next", "prev", "stop")
-_SOURCE = re.compile(r"^/api/sources/([A-Za-z0-9_-]+)(?:/(status|connect|disconnect|list|thumb|pick|link))?(?:/(.+))?$")
-SOURCE_EXTRAS = ("pick", "link")   # POST steps a source may offer beyond the contract (Google Photos does)
+_SOURCE = re.compile(r"^/api/sources/([A-Za-z0-9_-]+)(?:/(status|connect|disconnect|list|thumb|pick|link|remove|choose))?(?:/(.+))?$")
+SOURCE_EXTRAS = ("pick", "link", "remove", "choose")   # POST steps a source may offer beyond the contract (Google Photos, Folders)
 HOST_ONLY = ("/api/window", "/api/quit", "/api/shortcut", "/api/ready")   # loopback only: a second launch, Quit, the menu entry, the Ready mark
+
+
+LAN_ERROR = "A Folders cast failed; the details are in cast-tv on this computer."
+LAN_ITEM_DETAIL = ("mime", "converted", "width", "height", "size", "progress")   # of an item summary: not for the LAN
+
+
+def redact_for_lan(obj, host_only: set):
+    """``obj`` as a client that is not this computer may see it: nothing of a host-only source.
+
+    A host-only source's status becomes ``{"state": "host_only"}``; any item
+    of it (a cast, a show's current, next and every queued item) keeps its
+    source, name and kind, loses its id and the file's details
+    (``LAN_ITEM_DETAIL``), and a cast keeps its playback state; any error of it keeps its code but gets a generic
+    message and no hint or item, since messages and hints can carry paths
+    (an unreadable photo, the DTS ffmpeg command). Everything else passes.
+    """
+    if isinstance(obj, list):
+        return [redact_for_lan(v, host_only) for v in obj]
+    if not isinstance(obj, dict):
+        return obj
+    out = {}
+    for key, value in obj.items():
+        if key == "sources" and isinstance(value, dict):
+            out[key] = {name: ({"state": "host_only"} if name in host_only else redact_for_lan(v, host_only))
+                        for name, v in value.items()}
+        else:
+            out[key] = redact_for_lan(value, host_only)
+    if out.get("source") in host_only:
+        if "code" in out and "message" in out:          # an error
+            out.update(message=LAN_ERROR, hint=None, item=None)
+        else:                                           # an item summary or a cast
+            out["id"] = None
+            for key in LAN_ITEM_DETAIL:
+                out.pop(key, None)
+    return out
 
 
 class BadRequest(Exception):
@@ -53,6 +88,8 @@ def status_for(err: CastError) -> int:
 
 
 def dispatch(app, handler, path: str, query: str) -> None:
+    host_only = app.host_only_sources()
+    handler.lan_redact = None if handler.from_loopback() else (lambda obj: redact_for_lan(obj, host_only))
     try:
         _route(app, handler, handler.command, path, urllib.parse.parse_qs(query))
     except BadRequest as e:
@@ -148,6 +185,8 @@ def _route(app, handler, method: str, path: str, params: dict) -> None:
     if path == "/api/cast":
         if _method(handler, method, ("POST",)):
             body = _body(handler)
+            if not _host_may_use(app, handler, [body.get("source")]):
+                return
             item = app.resolve(_field(body, "source"), _field(body, "id"),
                                str(body.get("quality") or "auto"))
             cast = app.cast(item)
@@ -161,6 +200,8 @@ def _route(app, handler, method: str, path: str, params: dict) -> None:
                 raise BadRequest("Give a non-empty list of items.")
             if len(wanted) > MAX_SHOW_ITEMS:
                 raise BadRequest("A show holds at most %d items." % MAX_SHOW_ITEMS, "show_too_large")
+            if not _host_may_use(app, handler, [e.get("source") for e in wanted if isinstance(e, dict)]):
+                return
             items = [app.resolve(_field(entry, "source"), _field(entry, "id"),
                                  str(entry.get("quality") or "auto"))
                      for entry in wanted if isinstance(entry, dict)]
@@ -213,6 +254,13 @@ def _route(app, handler, method: str, path: str, params: dict) -> None:
     handler._json_error(404, "not_found", "Not found.")
 
 
+def _host_may_use(app, handler, names) -> bool:
+    """Before anything resolves: a host-only source named by a client that is not this computer gets 403."""
+    if any(isinstance(n, str) and n in app.host_only_sources() for n in names):   # others: 400 from _field
+        return handler._check_host_only()
+    return True
+
+
 def _field(body: dict, name: str) -> str:
     value = body.get(name)
     if not isinstance(value, str) or not value:
@@ -226,6 +274,8 @@ def _source_route(app, handler, method, name, action, rest, params) -> None:
         handler._json_error(404, "not_found", "Not found.")   # CLI files are not browsable
         return
     src = app.source(name)
+    if getattr(src, "host_only", False) and not handler._check_host_only():
+        return                                # Folders: this computer only, every route
     if action == "thumb" and rest:
         if _method(handler, method, ("GET",)):
             handler._drain()
@@ -286,6 +336,14 @@ def raster_type(data: bytes) -> str | None:
 
 def _thumb(handler, src, source_id: str) -> None:
     """Fetch the thumbnail through the source's fresh ``Upstream`` and hand the bytes over."""
+    if hasattr(src, "thumb_bytes"):          # a source on this disk makes the image itself (Folders)
+        made = src.thumb_bytes(source_id)
+        sniffed = raster_type(made[0]) if made else None
+        if sniffed is None:
+            handler._json_error(404, "not_found", "No thumbnail.")
+            return
+        _send_image(handler, made[0], sniffed)
+        return
     up = src.thumb(source_id)
     if up is None:
         handler._json_error(404, "not_found", "No thumbnail.")
@@ -317,6 +375,10 @@ def _thumb(handler, src, source_id: str) -> None:
     if len(data) > THUMB_LIMIT:
         handler._json_error(502, "thumb_too_large", "The thumbnail is unreasonably large.")
         return
+    _send_image(handler, data, ctype)
+
+
+def _send_image(handler, data: bytes, ctype: str) -> None:
     handler.send_response(200)
     handler.send_header("Content-Type", ctype)
     handler.send_header("Content-Length", str(len(data)))

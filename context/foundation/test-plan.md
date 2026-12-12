@@ -25,6 +25,7 @@ Two layers, because CI has no TV:
 | A token leaks or a secret is published | config, release | 0600 checks in `test_config.py`; `write_client.py` prints nothing; `git grep GOCSPX` |
 | Windows diverges from Linux | console, sleep, firewall, paths | `test_platform.py`, the Windows CI runner, manual rows 7.x |
 | A release binary misses a native library | PyInstaller bundle | `packaging/smoke.py` in the release workflow (`--self-check` decodes a HEIC) |
+| A LAN client reaches a host-only source, or a path outside an added folder | Folders (`/api/sources/folders/*`, `/api/cast`, `/api/show`, playback JSON) | `test_folders.py` (403 from the LAN, redaction, links and `..` refused, re-check before every read); manual row 1.3 of `s18-local-folder` |
 | A sign-in flow changes upstream | Google, Microsoft, GoPro | fakes cannot see it; manual re-check when a flow is touched |
 
 ## 3. Stack
@@ -85,3 +86,4 @@ words - then tick the row with the commit.
 | Date | Change |
 | --- | --- |
 | 2026-09-19 | Written; covers the `release` workflow from `standalone-install` Phase 2. |
+| 2026-12-12 | Risk row for the host-only Folders source (`s18-local-folder`). |
