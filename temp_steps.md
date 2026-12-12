@@ -11,11 +11,16 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
   **Open:** 2.7 on Windows 11.
 - **PR #125** (test-only: a Windows path compared as JSON text in `tests/test_api.py`) was merged
   on 2026-12-12 (main `b7f4cbc`).
+- **Branches cleaned up** (2026-12-12, owner's yes): only `main` and `s18-local-folder` remain,
+  locally on Fedora and on GitHub. Deleted: `fix-api-test-json-paths` (#125), `s17-nextcloud`,
+  `s12-desktop-window`, `s12-phase3`, `s12-phase4`, `s12-review-fixes`, `s16-faster-start` and
+  the remote `docs/v070-fedora-first-start` (#123), all merged. On Windows, `git fetch --prune`
+  drops the stale remote names; old local branches there can go the same way.
 - **Fedora and Windows 11 are a dual boot on one laptop:** every switch is a reboot.
 
 ## Next
 
-- [ ] 1. On Windows 11, in `C:\Source\cast-tv`: `git fetch; git switch s18-local-folder;
+- [ ] 1. On Windows 11, in `C:\Source\cast-tv`: `git fetch --prune; git switch s18-local-folder;
    git pull`, then `.venv\Scripts\pip install -e ".[test,window]"`.
 - [ ] 2. Close the installed cast-tv 0.7.0 if it runs, then start the branch window:
    `.venv\Scripts\python -m castlib`.
