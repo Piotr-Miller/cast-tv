@@ -378,3 +378,15 @@ For the plan:
 - Not seen: a playing cast or a show watched from the LAN (no TV); the tests cover the field
   allowlist (`test_cast_summary_has_no_path_on_lan`, `test_lan_show_redacted_mixed`), and row 2.6
   covers the phone.
+
+### Row 1.3, re-check after Phase 2 (2026-12-12, Fedora laptop, commit 4140ff7)
+
+- Same material and setup as the re-check above (port 8896, scratch config, scratch `Media/` with
+  an unreadable `broken.jpg`; no TV answered).
+- From `192.168.50.198:8896`, all nine requests answered 403 `forbidden_host_only`: status,
+  list, thumb, connect, remove, the new `choose`, disconnect, and `/api/cast` and `/api/show`
+  naming Folders. The root was still there afterwards.
+- From this computer, a cast of `broken.jpg` answered 202 and failed with `photo_unreadable`.
+  From the LAN, `/api/status` reads `folders: {"state": "host_only"}` and `host: false`.
+  `/api/errors` shows that error with the generic message, no hint and no item. In both answers
+  the folder's path, the root id and the file id occur 0 times.
