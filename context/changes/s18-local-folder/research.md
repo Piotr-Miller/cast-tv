@@ -360,3 +360,21 @@ For the plan:
 - **Not exercised here:** a playing Folders cast seen from the LAN, because no TV answered. The
   automated tests `test_cast_summary_has_no_path_on_lan` and `test_lan_show_redacted_mixed` cover
   it, and row 2.6 sees it on the phone.
+
+### Row 1.3, re-check after the impl-review fixes (2026-12-12 10:50, Fedora laptop, commit cfc8962)
+
+- Material: the branch run with `-p 8896 --no-browser` and config and cache in a scratch folder
+  (the owner's `folders.json` untouched); a scratch `Media/` with `photo.jpg`, `Sub/film.mp4` and
+  `broken.jpg` made unreadable (mode 000). No TV answered discovery.
+- From this computer: Media added, its listing shows `Sub` and both photos; a cast of
+  `broken.jpg` answered 202 and failed with `photo_unreadable`.
+- From `192.168.50.198:8896`: status, list, thumb, connect (`/etc`), remove, disconnect, `/api/cast`
+  and `/api/show` naming Folders each answered 403 `forbidden_host_only`; the root was still there
+  afterwards. A cast with an object as its source answered 400 (impl review F3).
+- `/api/status` from the LAN reads `folders: {"state": "host_only"}`, `host: false`. Its
+  `/api/errors` holds the Folders error with the generic message, no hint and no item. In both
+  answers the folder's path, the root id and the file id occur 0 times. From this computer the
+  error keeps the path.
+- Not seen: a playing cast or a show watched from the LAN (no TV); the tests cover the field
+  allowlist (`test_cast_summary_has_no_path_on_lan`, `test_lan_show_redacted_mixed`), and row 2.6
+  covers the phone.
