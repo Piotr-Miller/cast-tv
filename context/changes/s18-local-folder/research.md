@@ -431,3 +431,9 @@ For the plan:
 - Material: the `### Folders` section of `README.md` and FR-016 in `context/foundation/prd.md`
   as shown in PR #124.
 - The owner read both and confirmed they match what the window does ("1 ok").
+
+### Row 3.2, re-check after the README re-wrap (2026-12-12, the owner, commit 688076e)
+
+- `b8d7ef6` re-wrapped the Five tabs bullet in `README.md`; the text with whitespace collapsed
+  is identical to the one accepted at `1f9ab2a`. The owner confirmed the README Folders section
+  and FR-016 again ("potwierdzam 3.2").

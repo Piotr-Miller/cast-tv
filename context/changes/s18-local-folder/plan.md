@@ -483,4 +483,4 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Manual
 
-- [ ] 3.2 The owner reads the README Folders section and FR-016
+- [x] 3.2 The owner reads the README Folders section and FR-016 — accepted at 688076e5d2aa607cbd3e71183bc7f8aa03ef2e13
