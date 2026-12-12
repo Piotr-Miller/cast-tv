@@ -47,6 +47,11 @@ def _norm(path: str) -> str:
     return os.path.normcase(os.path.realpath(path))
 
 
+def _version(st) -> str:
+    """A file's version for the caches: nanosecond mtime and size, as ``photos.cache_key`` uses for files."""
+    return "%d:%d" % (st.st_mtime_ns, st.st_size)
+
+
 def _root_id(real: str) -> str:
     return hashlib.sha256(os.path.normcase(real).encode("utf-8", "surrogatepass")).hexdigest()[:12]
 
@@ -116,8 +121,9 @@ class FoldersSource:
                             "name": r.get("name") or os.path.basename(r["path"]) or r["path"]})
         return out
 
-    def _save(self) -> None:
-        config.write_json(self._path(), {"version": 1, "roots": self._roots})
+    def _save(self, roots: list[dict]) -> None:
+        """Write ``roots``; the caller publishes them in memory only after this returns."""
+        config.write_json(self._path(), {"version": 1, "roots": roots})
 
     def _root(self, root_id: str) -> dict | None:
         for r in self._roots:
@@ -152,25 +158,27 @@ class FoldersSource:
         with self._lock:
             if self._root(rid) is not None:
                 raise ConfigError("already_added", "%s is already in the list." % real, source=NAME)
-            self._roots.append({"id": rid, "path": real, "name": os.path.basename(real.rstrip("/\\")) or real})
-            self._save()
+            roots = self._roots + [{"id": rid, "path": real,
+                                    "name": os.path.basename(real.rstrip("/\\")) or real}]
+            self._save(roots)
+            self._roots = roots
         return self.status()
 
     def remove(self, params: dict) -> dict:
         rid = params.get("root") if isinstance(params, dict) else None
         with self._lock:
-            before = len(self._roots)
-            self._roots = [r for r in self._roots if r["id"] != rid]
-            if len(self._roots) == before:
+            roots = [r for r in self._roots if r["id"] != rid]
+            if len(roots) == len(self._roots):
                 raise NotMedia("not_found", "That folder is not in the list.", source=NAME)
-            self._save()
+            self._save(roots)
+            self._roots = roots
             self._forget_cached()
         return self.status()
 
     def disconnect(self) -> None:
         with self._lock:
+            self._save([])
             self._roots = []
-            self._save()
             self._forget_cached()
 
     # ------------------------------------------------------------ listing
@@ -218,9 +226,12 @@ class FoldersSource:
             token = self._token(target)
             with self._lock:
                 self._files[token] = (target, cast[0], cast[1])
+            thumb = None
+            if cast[0] == "photo":              # the version in the URL: an edited photo is fetched again
+                thumb = "/api/sources/%s/thumb/%s?v=%s" % (NAME, token, _version(st).replace(":", "-"))
             files.append(Entry(source=NAME, id=token, name=e.name, kind=cast[0], size=st.st_size,
                                date=time.strftime("%Y-%m-%d", time.localtime(st.st_mtime)), mime=cast[1],
-                               thumb=("/api/sources/%s/thumb/%s" % (NAME, token)) if cast[0] == "photo" else None))
+                               thumb=thumb))
         folders.sort(key=lambda f: f[0].casefold())
         files.sort(key=lambda f: f.name.casefold())
         return [Folder(id=fid, name=name) for name, fid in folders], files
@@ -253,33 +264,41 @@ class FoldersSource:
                 self._snapshots.move_to_end(path)
                 while len(self._snapshots) > SNAPSHOTS:
                     self._snapshots.popitem(last=False)
-        folders, files = snap
-        chunk = files[offset:offset + PAGE_SIZE]
-        nxt = str(offset + PAGE_SIZE) if offset + PAGE_SIZE < len(files) else None
-        return Listing(items=chunk, folders=folders if offset == 0 else [], next=nxt,
-                       crumbs=self._crumbs(root, rel))
+        folders, files = snap               # one ordered list, folders first, paged as a whole
+        end = offset + PAGE_SIZE
+        nxt = str(end) if end < len(folders) + len(files) else None
+        return Listing(items=files[max(0, offset - len(folders)):max(0, end - len(folders))],
+                       folders=folders[offset:end], next=nxt, crumbs=self._crumbs(root, rel))
 
     # ------------------------------------------------------------- casting
-    def _known(self, token: str) -> tuple[str, str, str]:
+    def _checked(self, token: str):
+        """``(real path, kind, mime, stat)`` of a listed file, checked again now, just before it is read.
+
+        Every read goes through here (a cast and a thumbnail): the file must
+        still be a regular file whose real path is the one listed and lies in
+        an added folder, so a file swapped for a link out of the folder after
+        the listing is refused. A swap between this check and the open is
+        not covered; it needs write access to the owner's folder already.
+        """
         with self._lock:
             known = self._files.get(token)
             roots = [r["path"] for r in self._roots]
         if known is None or not any(_inside(known[0], r) for r in roots):
             raise NotMedia("not_found", "That file is not in an added folder.", source=NAME, item=token)
-        return known
-
-    def resolve(self, source_id: str, quality: str = "auto") -> MediaItem:
-        real, kind, mime = self._known(source_id)
-        name = os.path.basename(real)
+        real = known[0]
+        gone = NotMedia("not_found", "%s is not there any more." % os.path.basename(real), source=NAME, item=token)
         try:
             st = os.stat(real)
         except OSError:
-            raise NotMedia("not_found", "%s is not there any more." % name, source=NAME, item=source_id)
+            raise gone
         if not stat.S_ISREG(st.st_mode) or _norm(real) != os.path.normcase(real):
-            raise NotMedia("not_found", "%s is not there any more." % name, source=NAME, item=source_id)
-        return MediaItem(kind=kind, title=os.path.splitext(name)[0], mime=mime, source=NAME,
-                         source_id=source_id, path=real, size=st.st_size,
-                         version="%d:%d" % (int(st.st_mtime), st.st_size))
+            raise gone
+        return real, known[1], known[2], st
+
+    def resolve(self, source_id: str, quality: str = "auto") -> MediaItem:
+        real, kind, mime, st = self._checked(source_id)
+        return MediaItem(kind=kind, title=os.path.splitext(os.path.basename(real))[0], mime=mime, source=NAME,
+                         source_id=source_id, path=real, size=st.st_size, version=_version(st))
 
     def thumb(self, source_id: str):
         return None                         # thumbnails come as bytes: thumb_bytes
@@ -287,18 +306,19 @@ class FoldersSource:
     def thumb_bytes(self, source_id: str) -> tuple[bytes, str] | None:
         """A JPEG of at most ``THUMB_SIZE`` px for a photo; ``None`` for a film or a photo that fails."""
         try:
-            real, kind, _ = self._known(source_id)
+            real, kind, _, st = self._checked(source_id)
         except NotMedia:
             return None
         if kind != "photo":
             return None
+        key = (source_id, _version(st))         # an edited photo at the same path is made again
         with self._lock:
-            hit = self._thumbs.get(source_id)
+            hit = self._thumbs.get(key)
             if hit is not None:
-                self._thumbs.move_to_end(source_id)
+                self._thumbs.move_to_end(key)
                 return hit, "image/jpeg"
         try:
-            if os.path.getsize(real) > THUMB_READ_LIMIT:
+            if st.st_size > THUMB_READ_LIMIT:
                 return None
             with photos.Image.open(real) as im:
                 im = photos.ImageOps.exif_transpose(im)
@@ -309,7 +329,7 @@ class FoldersSource:
             return None
         data = buf.getvalue()
         with self._lock:
-            self._thumbs[source_id] = data
+            self._thumbs[key] = data
             while len(self._thumbs) > THUMB_CACHE:
                 self._thumbs.popitem(last=False)
         return data, "image/jpeg"

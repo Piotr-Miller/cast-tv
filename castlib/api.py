@@ -33,14 +33,16 @@ HOST_ONLY = ("/api/window", "/api/quit", "/api/shortcut", "/api/ready")   # loop
 
 
 LAN_ERROR = "A Folders cast failed; the details are in cast-tv on this computer."
+LAN_ITEM_DETAIL = ("mime", "converted", "width", "height", "size", "progress")   # of an item summary: not for the LAN
 
 
 def redact_for_lan(obj, host_only: set):
     """``obj`` as a client that is not this computer may see it: nothing of a host-only source.
 
     A host-only source's status becomes ``{"state": "host_only"}``; any item
-    of it (a cast, a show's current, next and items) keeps its name and kind
-    but loses its id; any error of it keeps its code but gets a generic
+    of it (a cast, a show's current, next and every queued item) keeps its
+    source, name and kind, loses its id and the file's details
+    (``LAN_ITEM_DETAIL``), and a cast keeps its playback state; any error of it keeps its code but gets a generic
     message and no hint or item, since messages and hints can carry paths
     (an unreadable photo, the DTS ffmpeg command). Everything else passes.
     """
@@ -60,6 +62,8 @@ def redact_for_lan(obj, host_only: set):
             out.update(message=LAN_ERROR, hint=None, item=None)
         else:                                           # an item summary or a cast
             out["id"] = None
+            for key in LAN_ITEM_DETAIL:
+                out.pop(key, None)
     return out
 
 
@@ -252,7 +256,7 @@ def _route(app, handler, method: str, path: str, params: dict) -> None:
 
 def _host_may_use(app, handler, names) -> bool:
     """Before anything resolves: a host-only source named by a client that is not this computer gets 403."""
-    if any(n in app.host_only_sources() for n in names):
+    if any(isinstance(n, str) and n in app.host_only_sources() for n in names):   # others: 400 from _field
         return handler._check_host_only()
     return True
 

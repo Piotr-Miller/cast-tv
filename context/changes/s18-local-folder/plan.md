@@ -71,7 +71,7 @@ none — no Predecessor line
 | Inside a root | `realpath(root/rel)` equals the root or lies under it (`commonpath`, `normcase` on Windows) | product (cloud-source-ui: no traversal) | `..`, an absolute path, a NUL or control character, or a root id that is not stored: refused with `bad_path` / `not_found` | `test_traversal_refused` |
 | This computer | A request whose client address is `127.0.0.1` or `::1` (`from_loopback`) | user → code | The LAN address of this same machine counts as a phone, and so does a Tailscale peer | `test_folders_refused_from_lan_address`, Manual 2.6 |
 | Never from the phone | A non-loopback client gets 403 `forbidden_host_only` on every Folders route, on `/api/cast` and `/api/show` naming `folders`, and sees `{"state": "host_only"}` instead of the Folders status | user (2026-11-24) | A phone that learned an id still cannot cast it | `test_folders_cast_refused_from_lan`, `test_status_redacted_for_lan` |
-| What the phone sees of a Folders cast | Only the name and kind of the current item and of a show's next item; `id: null`. An error from Folders reads "A Folders cast failed; the details are in cast-tv on this computer." with no hint | user (2026-12-11, plan review F1/F2) | An unreadable photo, a DTS warning, a mixed show (Folders + OneDrive: only the Folders entries are redacted), and the answers of `/api/stop` and the show controls all follow the same rule | `test_lan_errors_redacted_unreadable_photo`, `test_lan_errors_redacted_dts_hint`, `test_lan_show_redacted_mixed`, `test_lan_control_answers_redacted` |
+| What the phone sees of a Folders cast | For every Folders item (a cast, a show's current, next and every queued item): only `source`, `name` and `kind`, with `id: null`; no size, type, dimensions or progress. A cast keeps its playback state. An error from Folders reads "A Folders cast failed; the details are in cast-tv on this computer." with no hint | user (2026-12-11, plan review F1/F2; 2026-12-12, impl review F4: names and kinds of the whole queue) | An unreadable photo, a DTS warning, a mixed show (Folders + OneDrive: only the Folders entries are redacted, including one beyond next), and the answers of `/api/stop` and the show controls all follow the same rule. The phone cannot restart a show that holds a Folders item | `test_lan_errors_redacted_unreadable_photo`, `test_lan_errors_redacted_dts_hint`, `test_lan_show_redacted_mixed`, `test_lan_control_answers_redacted`, `test_cast_summary_has_no_path_on_lan` |
 | File identity | A file's token is an HMAC (a per-run random key) of the `normcase` of its real path: the same file has the same token for the whole run, whatever root or listing it came from | user (2026-12-11, plan review F4) | Selection survives Refresh and snapshot eviction. The same file reached through two overlapping roots is one selection. After its root is removed, the token answers `not_found`. After a restart, tokens are new, which is fine because the selection lives in memory only | `test_token_stable_across_refresh`, `test_overlapping_roots_same_token`, `test_removed_root_token_not_found` |
 | Film thumbnail | The placeholder (as today for CLI files); photos get a 512 px JPEG made by Pillow | user (2026-12-11: placeholder now, S-19 later) | A photo that fails to decode, or is larger than the photo limit, keeps the placeholder | `test_photo_thumb`, `test_bad_photo_thumb_is_404` |
 | Folder gone | A stored root that is not a directory any more (a drive unplugged, the folder renamed) | plan (routine) | It stays in the list with "not found", is never removed silently, and can be removed by the owner | `test_missing_root_listed_not_found` |
@@ -300,13 +300,19 @@ proves all three cases.
 - Add and choose errors go to their own state, `folderNote`, which only the next attempt
   clears (lessons: "A message from a user action is not owned by the status poll").
 - **Disconnect** is shown as "Remove all folders".
+- The show's **Restart** control is hidden when a queued item has `id: null` (a Folders show seen
+  from the phone, impl review F4); the window still restarts it.
+- The list consumer takes folders and files from every page: a folder of more than 200
+  subfolders continues on the next page (impl review F5).
 - `tests/test_ui.py` covers:
   - the tab hidden for `host: false`;
   - Choose hidden without `status.window`;
   - the add error kept across polls;
   - Add and Choose present above the root tiles;
   - Remove calling `/remove`;
-  - a selected Folders photo still selected after Refresh (same id).
+  - a selected Folders photo still selected after Refresh (same id);
+  - Restart hidden for a show with a null id;
+  - folder tiles appended from a second page.
 
 ### Success Criteria
 
@@ -452,7 +458,7 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Manual
 
-- [x] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks — accepted at f8bcc0715c78d20dd026ef44b663af8eee7e19dc
+- [ ] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks
 
 ### Phase 2: The Folders tab and the folder dialog
 

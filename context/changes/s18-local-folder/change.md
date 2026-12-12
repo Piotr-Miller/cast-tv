@@ -10,3 +10,5 @@ archived_at: null
 ## Notes
 
 A local-folder source in cast-tv: the owner adds folders on disk and casts their films (and photos) from a tab. Owner's decisions 2026-11-24 (roadmap S-17 block): separate change after Nextcloud; only folders the owner adds; browsable only from the window or localhost, never from the phone. Owner's request 2026-12-11: "oprócz Nextcloud chcę mieć możliwość wskazać folder na dysku - czyli kolejne źródło filmów".
+
+2026-12-12: reopened 1.3 — was accepted at f8bcc0715c78d20dd026ef44b663af8eee7e19dc; changed: castlib/api.py (impl review F3, F4)
