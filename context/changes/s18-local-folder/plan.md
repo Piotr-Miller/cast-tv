@@ -452,7 +452,7 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Manual
 
-- [ ] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks
+- [x] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks — accepted at f8bcc0715c78d20dd026ef44b663af8eee7e19dc
 
 ### Phase 2: The Folders tab and the folder dialog
 
