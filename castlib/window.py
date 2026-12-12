@@ -297,6 +297,33 @@ def show() -> bool:
     return True
 
 
+_dialog = threading.Lock()          # one folder dialog at a time over the window
+
+
+def choose_folder() -> str | None:
+    """The folder the owner picks in the system dialog over the window; ``None`` when cancelled.
+
+    Called from a request thread: pywebview runs the dialog on the GUI thread
+    and blocks here until it closes. With no window on screen the error is
+    ``no_window``; a second call while a dialog is open is ``dialog_open``.
+    """
+    from castlib.errors import ConfigError
+    current = _current
+    window = current.window if current is not None and current.shown and not current.finished else None
+    if window is None:
+        raise ConfigError("no_window", "The folder dialog opens in the cast-tv window; type the path instead.")
+    if not _dialog.acquire(blocking=False):
+        raise ConfigError("dialog_open", "A folder dialog is already open in the cast-tv window.")
+    try:
+        kind = getattr(getattr(sys.modules.get("webview"), "FileDialog", None), "FOLDER", 20)
+        chosen = window.create_file_dialog(kind)
+    finally:
+        _dialog.release()
+    if not chosen:
+        return None
+    return chosen if isinstance(chosen, str) else chosen[0]
+
+
 def destroy() -> None:
     """Ask the window to close; idempotent, a no-op outside its termination scope.
 

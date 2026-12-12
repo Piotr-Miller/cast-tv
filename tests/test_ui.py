@@ -654,7 +654,7 @@ def test_disconnect_every_source():
     html = _ui_text("index.html")
     header = html[html.index("<h2>", html.index('<template x-if="listVisible(tab)">')):]
     header = header[:header.index("</h2>")]
-    assert 'x-show="canDisconnect(tab)" @click="disconnect(tab)"' in header
+    assert 'x-show="canDisconnect(tab)" @click="disconnectClick(tab)"' in header
     assert 'x-show="(canDisconnect(tab) || disconnecting === tab) && !connecting(tab)"' in _gate_html()
     assert "disconnect(tab)" in _gate_html()
     for name in SIGNED_IN:
@@ -852,3 +852,181 @@ def test_disconnect_clears_the_list_before_the_server_answers():
     assert other is True                                        # another tab's list is untouched
     assert after == "" and still_gate is False
     assert "Disconnecting…" in _gate_html()
+
+
+# ------------------------------------------------------------------ S-18: the Folders tab
+
+FL = "/api/sources/folders/list"
+ROOTS = [{"id": "r1", "name": "Videos", "path": "/home/p/Videos", "missing": False},
+         {"id": "r2", "name": "USB", "path": "/run/media/p/USB", "missing": True}]
+
+
+def _folders_status(roots=ROOTS, host=True, window=True):
+    state = {"state": "connected" if roots else "disconnected", "detail": {"roots": list(roots)}}
+    return dict(_sources(folders=state), host=host, window=window)
+
+
+def _roots_listing():
+    return {"items": [], "folders": [{"id": r["id"], "name": r["name"]} for r in ROOTS], "next": None,
+            "crumbs": [{"id": "", "name": "Folders"}]}
+
+
+def test_folders_tab_only_on_this_computer():
+    """The Folders tab exists on this computer only: a phone (host false) never lists it."""
+    html = _ui_text("index.html")
+    assert '<template x-for="s in visibleTabs()" :key="s.name">' in html
+    assert "{ name: 'folders', label: 'Folders', hostOnly: true }" in _ui_text("app.js")
+    out = drive_ui([
+        {"status": _folders_status(host=True)}, {"call": "refresh"}, {"read": "visibleTabs"},
+        {"status": dict(_sources(folders={"state": "host_only"}), host=False, window=False)}, {"call": "refresh"},
+        {"read": "visibleTabs"}, {"read": "sourceHint", "args": ["folders"]},
+    ])
+    here, phone, hint = out["reads"]
+    assert [t["name"] for t in here][-1] == "folders"
+    assert "folders" not in [t["name"] for t in phone] and [t["name"] for t in phone][:4] == [
+        "gopro", "onedrive", "gphotos", "nextcloud"]
+    assert not any(r.startswith("GET " + FL) for r in out["requests"])   # nothing fetched on the phone
+
+
+def test_folders_choose_only_in_the_window():
+    """Choose folder… shows only with status.window, on the gate and above the tiles; a cancelled dialog changes nothing."""
+    html = _ui_text("index.html")
+    assert html.count('x-show="status.window" @click="chooseFolder()"') == 2
+    out = drive_ui([
+        {"status": _folders_status(roots=[])}, {"call": "refresh"},
+        {"answer": {"path": "/api/sources/folders/choose", "body": {"added": None}}},
+        {"call": "chooseFolder"}, {"requests": True},
+        {"answer": {"path": "/api/sources/folders/choose", "body": {"added": ROOTS[0]}}},
+        {"answer": {"path": FL, "body": _roots_listing()}},
+        {"status": _folders_status()},
+        {"call": "chooseFolder"},
+        {"read": "listOf", "args": ["folders"]}, {"read": "folderNote"},
+    ])
+    after_cancel, listing, note = out["reads"]
+    assert not any(r.startswith("GET " + FL) for r in after_cancel)  # cancelled: nothing listed again
+    assert [f["id"] for f in listing["folders"]] == ["r1", "r2"] and note == ""
+    assert out["requests"].count("POST /api/sources/folders/choose") == 2
+    assert out["requests"].count("GET " + FL) == 1                   # listed after the added folder only
+
+
+def test_folders_add_error_kept_across_polls():
+    """An Add that failed keeps its message through the status polls; the next attempt clears it."""
+    msg = "/nowhere is not a folder on this computer."
+    out = drive_ui([
+        {"status": _folders_status(roots=[])}, {"call": "refresh"},
+        {"answer": {"path": "/api/sources/folders/connect", "body": {"error": {"code": "not_a_folder", "message": msg}}}},
+        {"set": {"folderInput": "  /nowhere  "}}, {"call": "addFolder"},
+        {"call": "refresh"}, {"call": "refresh"}, {"read": "folderNote"}, {"read": "folderInput"},
+        {"answer": {"path": "/api/sources/folders/connect", "body": _folders_status()["sources"]["folders"]}},
+        {"answer": {"path": FL, "body": _roots_listing()}},
+        {"status": _folders_status()},
+        {"set": {"folderInput": "/home/p/Videos"}}, {"call": "addFolder"},
+        {"read": "folderNote"}, {"read": "folderInput"}, {"read": "listVisible", "args": ["folders"]},
+    ])
+    kept, typed, cleared, emptied, visible = out["reads"]
+    assert kept == msg and typed == "  /nowhere  "
+    assert cleared == "" and emptied == "" and visible is True
+    assert ["POST /api/sources/folders/connect", {"path": "/nowhere"}] in out["bodies"]
+
+
+def test_folders_form_above_the_root_tiles():
+    """Once folders exist, Choose and Add stay above the root tiles; inside a folder only the crumbs lead back."""
+    html = _ui_text("index.html")
+    section = html[html.index('<template x-if="listVisible(tab)">'):]
+    assert section.index('<template x-if="folderBar(tab)">') < section.index('<div class="folders"')
+    bar = section[section.index('<template x-if="folderBar(tab)">'):section.index('<div class="folders"')]
+    assert 'chooseFolder()' in bar and 'addFolder()' in bar and 'x-text="folderNote"' in bar
+    out = drive_ui([
+        {"answer": {"path": FL, "body": _roots_listing()}},
+        {"status": _folders_status()}, {"call": "refresh"}, {"call": "ensureList", "args": ["folders"]},
+        {"read": "folderBar", "args": ["folders"]}, {"read": "atRoots", "args": ["folders"]},
+        {"read": "rootMissing", "args": ["r1"]}, {"read": "rootMissing", "args": ["r2"]},
+        {"read": "sourceHint", "args": ["folders"]},
+        {"answer": {"path": FL, "body": {"items": [], "folders": [], "next": None,
+                                         "crumbs": [{"id": "", "name": "Folders"}, {"id": "r1", "name": "Videos"}]}}},
+        {"call": "openFolder", "args": ["folders", "r1"]},
+        {"read": "folderBar", "args": ["folders"]}, {"read": "atRoots", "args": ["folders"]},
+    ])
+    assert out["reads"] == [True, True, False, True, "2 folders", False, False]
+
+
+def test_folders_remove_asks_then_posts():
+    """Remove arms on the first click and posts {root} on the second; Remove all folders works the same way."""
+    out = drive_ui([
+        {"answer": {"path": FL, "body": _roots_listing()}},
+        {"answer": {"path": "/api/sources/folders/remove", "body": _folders_status(ROOTS[1:])["sources"]["folders"]}},
+        {"answer": {"path": "/api/sources/folders/disconnect", "body": {"state": "disconnected", "detail": {"roots": []}}}},
+        {"status": _folders_status()}, {"call": "refresh"}, {"call": "ensureList", "args": ["folders"]},
+        {"call": "removeFolder", "args": ["r1"]}, {"requests": True}, {"read": "confirmRemove"},
+        {"status": _folders_status(ROOTS[1:])},
+        {"call": "removeFolder", "args": ["r1"]}, {"read": "confirmRemove"},
+        {"read": "disconnectLabel", "args": ["folders"]}, {"call": "disconnectClick", "args": ["folders"]},
+        {"read": "disconnectLabel", "args": ["folders"]}, {"read": "disconnectLabel", "args": ["onedrive"]},
+        {"status": _folders_status(roots=[])},
+        {"call": "disconnectClick", "args": ["folders"]}, {"read": "listVisible", "args": ["folders"]},
+    ])
+    first, armed, done, label, asking, other, visible = out["reads"]
+    assert "POST /api/sources/folders/remove" not in first          # the first click only arms it
+    assert armed == "r1" and done == ""
+    assert (label, asking, other) == ("Remove all folders", "Remove all folders?", "Disconnect")
+    assert visible is False
+    assert out["requests"].count("POST /api/sources/folders/remove") == 1
+    assert ["POST /api/sources/folders/remove", {"root": "r1"}] in out["bodies"]
+    assert out["requests"].count("POST /api/sources/folders/disconnect") == 1
+    html = _ui_text("index.html")
+    assert 'x-show="atRoots(tab)" @click="removeFolder(f.id)"' in html and "confirm(" not in _ui_text("app.js")
+
+
+def test_folders_selection_survives_refresh():
+    """A Folders photo keeps its id across Refresh, so it stays selected."""
+    tile = {"source": "folders", "id": "a1b2c3", "name": "Beach.JPG", "kind": "photo",
+            "thumb": "/api/sources/folders/thumb/a1b2c3?v=1-2"}
+    inside = {"items": [tile], "folders": [], "next": None,
+              "crumbs": [{"id": "", "name": "Folders"}, {"id": "r1", "name": "Videos"}]}
+    out = drive_ui([
+        {"answer": {"path": FL, "body": inside}},
+        {"status": _folders_status()}, {"call": "refresh"},
+        {"call": "openFolder", "args": ["folders", "r1"]}, {"call": "toggle", "args": [tile]},
+        {"call": "loadList", "args": ["folders"]},
+        {"read": "isSelected", "args": [tile]}, {"read": "selection"},
+    ])
+    selected, selection = out["reads"]
+    assert selected is True and [(s["source"], s["id"]) for s in selection] == [("folders", "a1b2c3")]
+    assert out["requests"].count("GET " + FL + "?path=r1") == 2
+
+
+def test_restart_hidden_for_a_show_without_ids():
+    """A Folders show seen from the phone has id null: From the start is hidden there, and posts nothing."""
+    assert 'x-show="canRestart()" @click="restartShow()"' in _ui_text("index.html")
+    show = {"id": 3, "state": "finished", "index": 2, "total": 2, "interval": 8, "skipped": 0,
+            "current": None, "next": None, "remaining": None}
+    phone = dict(show, items=[{"source": "folders", "id": None, "name": "Beach", "kind": "photo"},
+                              {"source": "onedrive", "id": "x", "name": "Hill", "kind": "photo"}])
+    here = dict(show, items=[{"source": "folders", "id": "a1", "name": "Beach", "kind": "photo"}])
+    out = drive_ui([
+        {"status": dict(_sources(), show=phone)}, {"call": "refresh"}, {"read": "canRestart"},
+        {"call": "restartShow"},
+        {"status": dict(_sources(), show=here)}, {"call": "refresh"}, {"read": "canRestart"},
+    ])
+    assert out["reads"] == [False, True]
+    assert "POST /api/show" not in out["requests"]
+
+
+def test_folder_tiles_from_a_second_page():
+    """More than 200 subfolders continue on the next page: Load more appends folder tiles too."""
+    crumbs = [{"id": "", "name": "Folders"}, {"id": "r1", "name": "Videos"}]
+    out = drive_ui([
+        {"answer": {"path": FL, "body": {"items": [], "folders": [{"id": "r1/d%03d" % i, "name": "d%03d" % i}
+                                                                   for i in range(200)],
+                                         "next": "200", "crumbs": crumbs}}},
+        {"status": _folders_status()}, {"call": "refresh"},
+        {"call": "openFolder", "args": ["folders", "r1"]},
+        {"answer": {"path": FL, "body": {"items": [_tile(1, "folders")], "folders": [{"id": "r1/z", "name": "z"}],
+                                         "next": None, "crumbs": crumbs}}},
+        {"call": "loadList", "args": ["folders", True]},
+        {"read": "listOf", "args": ["folders"]},
+    ])
+    l = out["reads"][0]
+    assert len(l["folders"]) == 201 and l["folders"][-1]["id"] == "r1/z"
+    assert [it["id"] for it in l["items"]] == ["1"] and l["next"] is None
+    assert "GET " + FL + "?path=r1&page=200" in out["requests"]

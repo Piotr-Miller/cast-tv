@@ -102,6 +102,7 @@ class FoldersSource:
         self._snapshots: collections.OrderedDict = collections.OrderedDict()
         self._thumbs: collections.OrderedDict = collections.OrderedDict()
         self._roots = self._load()
+        self._chooser = None                                        # tests: a stand-in for the window's dialog
 
     # ------------------------------------------------------------ storage
     def _path(self) -> str:
@@ -163,6 +164,24 @@ class FoldersSource:
             self._save(roots)
             self._roots = roots
         return self.status()
+
+    def choose(self, params: dict) -> dict:
+        """Open the system folder dialog over the window and add the folder chosen: ``{added, status}``.
+
+        ``added`` is the new root, or ``None`` when the dialog was cancelled.
+        The dialog comes from ``castlib.window`` unless a test sets ``_chooser``.
+        """
+        chooser = self._chooser
+        if chooser is None:
+            from castlib import window
+            chooser = window.choose_folder
+        path = chooser()
+        if not path:
+            return {"added": None, "status": self.status()}
+        st = self.connect({"path": path})
+        rid = _root_id(os.path.realpath(path))
+        added = next((r for r in st["detail"]["roots"] if r["id"] == rid), None)
+        return {"added": added, "status": st}
 
     def remove(self, params: dict) -> dict:
         rid = params.get("root") if isinstance(params, dict) else None

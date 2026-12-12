@@ -458,15 +458,15 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Manual
 
-- [x] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks — accepted at cfc8962c50018857e047ef744f323bce39d9ad20
+- [ ] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks
 
 ### Phase 2: The Folders tab and the folder dialog
 
 #### Automated
 
-- [ ] 2.1 The UI script parses
-- [ ] 2.2 pyflakes is clean
-- [ ] 2.3 The full test suite passes, including the UI tests
+- [x] 2.1 The UI script parses
+- [x] 2.2 pyflakes is clean
+- [x] 2.3 The full test suite passes, including the UI tests
 
 #### Manual
 

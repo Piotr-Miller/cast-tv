@@ -27,8 +27,8 @@ THUMB_LIMIT = 8 * 1024 * 1024
 THUMB_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")   # raster only: SVG can script
 THUMB_LOOSE = ("", "application/octet-stream", "binary/octet-stream")   # CDNs that do not name the type
 SHOW_CONTROLS = ("pause", "resume", "next", "prev", "stop")
-_SOURCE = re.compile(r"^/api/sources/([A-Za-z0-9_-]+)(?:/(status|connect|disconnect|list|thumb|pick|link|remove))?(?:/(.+))?$")
-SOURCE_EXTRAS = ("pick", "link", "remove")   # POST steps a source may offer beyond the contract (Google Photos, Folders)
+_SOURCE = re.compile(r"^/api/sources/([A-Za-z0-9_-]+)(?:/(status|connect|disconnect|list|thumb|pick|link|remove|choose))?(?:/(.+))?$")
+SOURCE_EXTRAS = ("pick", "link", "remove", "choose")   # POST steps a source may offer beyond the contract (Google Photos, Folders)
 HOST_ONLY = ("/api/window", "/api/quit", "/api/shortcut", "/api/ready")   # loopback only: a second launch, Quit, the menu entry, the Ready mark
 
 
