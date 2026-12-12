@@ -334,3 +334,29 @@ For the plan:
 - Whether Windows paths (drive letters, UNC shares, OneDrive placeholders that download on
   open) need special handling. Only a Windows manual row can show how a OneDrive
   "files on demand" folder behaves.
+
+## Acceptance notes
+
+### Row 1.3 — 2026-12-11 23:30, Fedora laptop (Wi-Fi `wlo1` 192.168.50.198), commit 5858a59
+
+- **Setup:** this branch's cast-tv was run headless on port 8896 (`python -m castlib --no-browser -p
+  8896`). `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` pointed at a scratch folder, so the owner's
+  `folders.json` was never touched. The scratch folder `Media/` held `Beach.jpg`, `clip.mp4` and
+  `locked.jpg` (mode 000). No TV answered discovery.
+- **From loopback (`127.0.0.1:8896`):**
+  - adding `Media` answered `connected`, with the root path in the status;
+  - casting `locked.jpg` failed in preparation;
+  - `/api/errors` held `photo_unreadable` with the full path ("Could not read …/Media/locked.jpg:
+    [Errno 13] Permission denied").
+- **From the LAN address (`192.168.50.198:8896`, `Host: 192.168.50.198:8896`):**
+  - `GET …/folders/list?path=<root id>`, `GET …/folders/status`, `POST …/folders/connect
+    {"path": "/etc"}` and `POST /api/cast {"source": "folders", "id": <locked.jpg id>}` each
+    answered 403 `forbidden_host_only`;
+  - `/api/status` read `sources.folders = {"state": "host_only"}` with `host: false`;
+  - `/api/errors` showed the same error as `photo_unreadable | A Folders cast failed; the details
+    are in cast-tv on this computer. | hint None | item None`.
+- **Leak scan:** `grep` found the scratch path, the root id and the file id 0 times in the saved
+  LAN answers (`lan_status.json`, `lan_errors.json`).
+- **Not exercised here:** a playing Folders cast seen from the LAN, because no TV answered. The
+  automated tests `test_cast_summary_has_no_path_on_lan` and `test_lan_show_redacted_mixed` cover
+  it, and row 2.6 sees it on the phone.

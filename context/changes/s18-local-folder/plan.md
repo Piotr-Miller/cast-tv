@@ -236,14 +236,14 @@ loopback. Every test named in Definitions lives here.
 
 ### Success Criteria
 
-#### Automated Verification
+#### Automated Verification:
 
 - pyflakes is clean: `.venv/bin/python -m pyflakes castlib tests` — at planning: exit 0
 - The full test suite passes, including the new `tests/test_folders.py`:
   `.venv/bin/python -m pytest` — at planning: exit 0 (763 passed, 6 skipped; the new tests
   land in this phase)
 
-#### Manual Verification
+#### Manual Verification:
 
 - From this laptop's LAN address (`curl http://<lan ip>:8895/api/sources/folders/list` with a
   matching `Host`), the agent gets 403 `forbidden_host_only`. `/api/status` shows
@@ -310,14 +310,14 @@ proves all three cases.
 
 ### Success Criteria
 
-#### Automated Verification
+#### Automated Verification:
 
 - The UI script parses: `node --check castlib/ui/app.js` — at planning: exit 0
 - pyflakes is clean: `.venv/bin/python -m pyflakes castlib tests` — at planning: exit 0
 - The full test suite passes, including the UI tests in node:
   `.venv/bin/python -m pytest` — at planning: exit 0 (the new UI tests land in this phase)
 
-#### Manual Verification
+#### Manual Verification:
 
 - Fedora, in the cast-tv window started from this branch:
   1. On the **Folders** tab, click **Choose folder…**. The system dialog opens.
@@ -389,11 +389,11 @@ Bring the foundation documents and the README in line with the owner's decisions
 
 ### Success Criteria
 
-#### Automated Verification
+#### Automated Verification:
 
 - The full test suite still passes: `.venv/bin/python -m pytest` — at planning: exit 0
 
-#### Manual Verification
+#### Manual Verification:
 
 - The owner reads the README Folders section and FR-016 on GitHub (PR → Files changed) and
   confirms they match what the window does. — surface: README.md, context/foundation/prd.md
@@ -447,8 +447,8 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Automated
 
-- [x] 1.1 pyflakes is clean
-- [x] 1.2 The full test suite passes, including tests/test_folders.py
+- [x] 1.1 pyflakes is clean — 5858a59
+- [x] 1.2 The full test suite passes, including tests/test_folders.py — 5858a59
 
 #### Manual
 
