@@ -3,7 +3,7 @@ change_id: s18-local-folder
 title: "Films and photos from folders on disk the owner adds"
 status: implementing
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 archived_at: null
 ---
 
