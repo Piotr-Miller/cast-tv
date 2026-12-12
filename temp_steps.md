@@ -1,4 +1,4 @@
-# Next steps (2026-12-12, S-18 Folders: PR #124 waits for the Windows row 2.7)
+# Next steps (2026-12-12, S-18 Folders waits for the Windows row 2.7; S-19 planned)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -7,15 +7,19 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 
 - **S-18 Folders** (`context/changes/s18-local-folder/`) is built in three phases on branch
   `s18-local-folder`, PR #124, CI green on Ubuntu and Windows. The impl review's F1-F7 are fixed.
-- **Manual rows done** (Fedora, TV and phone, `research.md`): 1.3, 2.4, 2.5, 2.6, 3.2.
-  **Open:** 2.7 on Windows 11.
-- **PR #125** (test-only: a Windows path compared as JSON text in `tests/test_api.py`) was merged
-  on 2026-12-12 (main `b7f4cbc`).
-- **Branches cleaned up** (2026-12-12, owner's yes): only `main` and `s18-local-folder` remain,
-  locally on Fedora and on GitHub. Deleted: `fix-api-test-json-paths` (#125), `s17-nextcloud`,
-  `s12-desktop-window`, `s12-phase3`, `s12-phase4`, `s12-review-fixes`, `s16-faster-start` and
-  the remote `docs/v070-fedora-first-start` (#123), all merged. On Windows, `git fetch --prune`
-  drops the stale remote names; old local branches there can go the same way.
+- **S-18 manual rows done** (Fedora, TV and phone, `research.md`): 1.3, 2.4, 2.5, 2.6, 3.2
+  (3.2 re-confirmed after a whitespace-only README re-wrap). **Open:** 2.7 on Windows 11.
+- **S-19 film thumbnails** (`context/changes/s19-film-thumbnails/`, branch
+  `s19-film-thumbnails`, pushed, no PR, `9ef1f23`): research, plan and brief; Codex plan review
+  in four rounds, F1-F15 fixed, verdict SOUND. Owner's decisions: the system's ffmpeg (no
+  bundling), the first keyframe at or after 1 s, frames cached on disk, one Diagnostics hint
+  when ffmpeg is missing, building starts after PR #124 is merged.
+- **Merged on main today:** #125 (a Windows path compared as JSON text in `tests/test_api.py`),
+  #126 (lesson "Look for a path in JSON text in its JSON form"), #127 (README paragraphs
+  re-wrapped), #128 (the Millrune lessons header); main `6e4ab9f`.
+- **Branches:** `main`, `s18-local-folder`, `s19-film-thumbnails`, locally on Fedora and on
+  GitHub; the merged ones were deleted (owner's yes). On Windows, `git fetch --prune` drops the
+  stale remote names; old local branches there can go the same way.
 - **Fedora and Windows 11 are a dual boot on one laptop:** every switch is a reboot.
 
 ## Next
@@ -28,10 +32,14 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
    dialog opens; pick a folder with a film; its tile appears; open it, tick the film, press
    **Cast**; the film plays on the TV. Tell Claude what was seen; Claude records it in
    `research.md`, ticks 2.7 and pushes to PR #124.
-- [ ] 4. The owner merges PR #124 with **Rebase and merge**.
-- [ ] 5. After 4: Claude writes the plan's SHAs again from `main` and archives the change.
+- [ ] 4. For S-19 (S-19 research, Open Question 6): in a PowerShell window run `where.exe ffmpeg`;
+   it should print that it finds no files. Tell Claude what it printed; nothing is installed yet.
+- [ ] 5. The owner merges PR #124 with **Rebase and merge**.
+- [ ] 6. After 5: Claude writes the S-18 plan's SHAs again from `main` and archives the change.
+- [ ] 7. After 6: Claude rebases `s19-film-thumbnails` onto the new `main` and starts
+   `/rune-implement s19-film-thumbnails phase 1`.
 
 ## How to resume with Claude
 
 Write "co dalej" in the cast-tv checkout (on Windows: `C:\Source\cast-tv`) after
-`git fetch; git switch s18-local-folder; git pull`.
+`git fetch --prune; git switch s18-local-folder; git pull`.
