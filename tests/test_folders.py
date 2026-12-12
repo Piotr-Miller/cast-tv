@@ -11,7 +11,7 @@ from castlib import config
 from castlib.errors import ConfigError, NotMedia
 from castlib.sources.folders import PAGE_SIZE, FoldersSource
 from castlib.sources.local import item_for_path
-from tests.conftest import wait_for
+from tests.conftest import request, wait_for
 from tests.fixtures import make
 from tests.test_api import _json
 
@@ -149,7 +149,7 @@ def test_list_hides_dotfiles_and_unknown(cfg, tree):
                                                          ("shelf.heic", "photo")]
     assert listing.crumbs == [{"id": "", "name": "Folders"}, {"id": rid, "name": "Media"}]
     photo = listing.items[0]
-    assert photo.thumb == "/api/sources/folders/thumb/" + photo.id and listing.items[1].thumb is None
+    assert photo.thumb.startswith("/api/sources/folders/thumb/" + photo.id + "?v=") and listing.items[1].thumb is None
     deep = src.list(rid + "/Trips/2024")
     assert [e.name for e in deep.items] == ["a.mov"]
     assert deep.crumbs[-2:] == [{"id": rid + "/Trips", "name": "Trips"}, {"id": rid + "/Trips/2024", "name": "2024"}]
@@ -176,6 +176,58 @@ def test_paging(cfg, tmp_path):
     second = src.list(rid, first.next)
     assert [e.name for e in second.items] == ["f%03d.mp4" % i for i in range(PAGE_SIZE, PAGE_SIZE + 5)]
     assert second.next is None and second.folders == []
+
+
+def test_paging_counts_folders(cfg, tmp_path):
+    """Folders first, then files, 200 per page as one list: a page of tiles is not unbounded (impl review F5)."""
+    big = tmp_path / "Big"
+    big.mkdir()
+    for i in range(PAGE_SIZE - 50):
+        (big / ("d%03d" % i)).mkdir()
+    for i in range(100):
+        (big / ("f%03d.mp4" % i)).write_bytes(b"\0")
+    src = FoldersSource()
+    src.connect({"path": str(big)})
+    rid = _rid(src, big)
+    first = src.list(rid)
+    assert len(first.folders) == PAGE_SIZE - 50 and len(first.items) == 50 and first.next == str(PAGE_SIZE)
+    second = src.list(rid, first.next)
+    assert second.folders == [] and [e.name for e in second.items] == ["f%03d.mp4" % i for i in range(50, 100)]
+    assert second.next is None
+    many = tmp_path / "Many"
+    many.mkdir()
+    for i in range(PAGE_SIZE + 3):
+        (many / ("d%03d" % i)).mkdir()
+    (many / "z.mp4").write_bytes(b"\0")
+    src.connect({"path": str(many)})
+    rid = _rid(src, many)
+    first = src.list(rid)
+    assert len(first.folders) == PAGE_SIZE and first.items == [] and first.next == str(PAGE_SIZE)
+    second = src.list(rid, first.next)
+    assert len(second.folders) == 3 and [e.name for e in second.items] == ["z.mp4"] and second.next is None
+
+
+@pytest.mark.parametrize("step", ["connect", "remove", "disconnect"])
+def test_failed_write_changes_nothing(cfg, tree, monkeypatch, step):
+    """A write that fails leaves the list in memory and on disk as it was (impl review F2)."""
+    media, _ = tree
+    src = FoldersSource()
+    src.connect({"path": str(media)})
+    before = src.status()
+
+    def full_disk(path, data):
+        raise OSError(28, "No space left on device")
+    write_json = config.write_json
+    monkeypatch.setattr(config, "write_json", full_disk)
+    with pytest.raises(OSError):
+        if step == "connect":
+            src.connect({"path": str(media / "Trips")})
+        elif step == "remove":
+            src.remove({"root": _rid(src, media)})
+        else:
+            src.disconnect()
+    monkeypatch.setattr(config, "write_json", write_json)
+    assert src.status() == before and FoldersSource().status() == before
 
 
 def test_traversal_refused(cfg, tree):
@@ -264,6 +316,40 @@ def test_photo_thumb(cfg, tree):
         with Image.open(io.BytesIO(data)) as im:
             assert max(im.size) <= 512
     assert src.thumb_bytes(items[1].id) is None              # a film keeps the placeholder
+
+
+def test_file_swapped_for_link_out_refused(cfg, tree):
+    """A listed photo replaced by a link out of the folder: no thumbnail and no cast (impl review F1)."""
+    media, outside = tree
+    (outside / "private.jpg").write_bytes(make.jpeg(64, 48))
+    src = FoldersSource()
+    src.connect({"path": str(media)})
+    beach = next(e for e in src.list(_rid(src, media)).items if e.name == "Beach.JPG")
+    os.remove(media / "Beach.JPG")
+    _symlink(outside / "private.jpg", media / "Beach.JPG")
+    assert src.thumb_bytes(beach.id) is None
+    with pytest.raises(NotMedia) as e:
+        src.resolve(beach.id)
+    assert e.value.code == "not_found"
+
+
+def test_edited_photo_gets_a_new_thumb(cfg, tree):
+    """Same path, same token, new content: a new thumbnail, a new thumb URL, a new version (impl review F6)."""
+    media, _ = tree
+    src = FoldersSource()
+    src.connect({"path": str(media)})
+    rid = _rid(src, media)
+    old = next(e for e in src.list(rid).items if e.name == "Beach.JPG")
+    old_bytes, _ = src.thumb_bytes(old.id)
+    old_version = src.resolve(old.id).version
+    path = media / "Beach.JPG"
+    st = os.stat(path)
+    path.write_bytes(make.jpeg(300, 900))
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1000))   # within the same second
+    new = next(e for e in src.list(rid).items if e.name == "Beach.JPG")
+    assert new.id == old.id and new.thumb != old.thumb
+    new_bytes, _ = src.thumb_bytes(new.id)
+    assert new_bytes != old_bytes and src.resolve(new.id).version != old_version
 
 
 def test_bad_photo_thumb_is_404(app, tree):
@@ -359,9 +445,13 @@ def test_cast_summary_has_no_path_on_lan(app, tree, monkeypatch):
     assert status == 202 and d["cast"]["id"] == film["id"]        # this computer sees the id
     wait_for(lambda: _json(app.base_url, "GET", "/api/status")[2]["cast"]["state"] == "playing")
     assert app.tv_fake.uris                                        # served from disk
+    uri = app.tv_fake.uris[-1]
+    s206, _, part, _ = request(app.base_url, "GET", uri[uri.index("/m/"):], {"Range": "bytes=10-19"})
+    assert s206 == 206 and part == (media / "clip.mp4").read_bytes()[10:20]
     lan.on = True
     _, _, s = _json(app.base_url, "GET", "/api/status")
     assert s["cast"]["name"] == "clip" and s["cast"]["id"] is None and s["cast"]["source"] == "folders"
+    assert s["cast"]["state"] == "playing" and not {"size", "mime", "width", "height"} & set(s["cast"])
     dumped = json.dumps(s)
     assert str(media) not in dumped and film["id"] not in dumped
     status, _, d = _json(app.base_url, "POST", "/api/stop")
@@ -421,18 +511,30 @@ def test_lan_show_redacted_mixed(app, tree, tmp_path, monkeypatch):
     cli.write_bytes(make.jpeg(64, 48))
     item = item_for_path(str(cli))
     app.local.remember(item)
-    wanted = [{"source": "folders", "id": p.id} for p in photos_] + [{"source": "local", "id": item.source_id}]
+    wanted = [{"source": "folders", "id": photos_[0].id}, {"source": "local", "id": item.source_id},
+              {"source": "folders", "id": photos_[1].id}]               # a Folders item beyond next
     status, _, d = _json(app.base_url, "POST", "/api/show", {"items": wanted, "interval": 5})
     assert status == 202
     wait_for(lambda: app.show_now.current is not None and app.show_now.current.sent.is_set())
     lan.on = True
     _, _, s = _json(app.base_url, "GET", "/api/status")
     show = s["show"]
-    assert [it["name"] for it in show["items"]] == ["Beach", "shelf", "cli"]
-    assert [it["id"] for it in show["items"]] == [None, None, item.source_id]   # only Folders entries redacted
-    assert show["current"]["id"] is None and show["next"]["id"] is None and show["next"]["name"] == "shelf"
+    assert [it["name"] for it in show["items"]] == ["Beach", "cli", "shelf"]
+    assert [it["id"] for it in show["items"]] == [None, item.source_id, None]   # only Folders entries redacted
+    for it in (show["items"][0], show["items"][2], show["current"]):          # name and kind, nothing else
+        assert set(it) == {"source", "id", "name", "kind"}, it
+    assert show["items"][1]["size"] and show["next"]["id"] == item.source_id   # other sources keep it all
     dumped = json.dumps(s)
     assert str(media) not in dumped and all(p.id not in dumped for p in photos_)
+
+
+def test_malformed_source_is_400(app):
+    """A source that is not a string is a bad request, not a crash, in a cast and a show (impl review F3)."""
+    for bad in ({"a": 1}, ["folders"], 7):
+        status, _, d = _json(app.base_url, "POST", "/api/cast", {"source": bad, "id": "x"})
+        assert status == 400, bad
+        status, _, d = _json(app.base_url, "POST", "/api/show", {"items": [{"source": bad, "id": "x"}]})
+        assert status == 400, bad
 
 
 def test_lan_control_answers_redacted(app, tree, monkeypatch):
