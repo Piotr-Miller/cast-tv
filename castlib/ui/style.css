@@ -365,3 +365,13 @@ form.linkpaste input { flex: 1 1 260px; font-family: var(--mono); font-size: 12p
 .fallback form.paste { margin-top: 14px; display: flex; gap: 8px; }
 .fallback form.paste input { flex: 1; font-family: var(--mono); font-size: 12px; }
 .banner .fallback { flex-basis: 100%; margin-top: 2px; }
+
+/* ---- S-18: the Folders tab: the folder form, the added folders with Remove */
+.folderform { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.folderform form.paste { margin-top: 0; display: flex; gap: 8px; flex: 1 1 320px; }
+.folderform form.paste input { flex: 1; font-family: var(--mono); font-size: 12px; }
+.folderform .later { flex-basis: 100%; margin-top: 4px; font-size: 12.5px; color: var(--warn); overflow-wrap: anywhere; }
+.pickbar .folderform { margin-top: 0; }
+.folders .folderitem { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.folders .remove { height: 26px; font-size: 11px; }
+.folders .fc.missing { color: var(--warn); }

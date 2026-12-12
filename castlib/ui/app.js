@@ -10,6 +10,7 @@ const SOURCES = [
   { name: 'onedrive', label: 'OneDrive' },
   { name: 'gphotos', label: 'Google Photos' },
   { name: 'nextcloud', label: 'Nextcloud' },
+  { name: 'folders', label: 'Folders', hostOnly: true },   // this computer only: never shown on the phone
 ];
 const GATES = {
   gopro: {
@@ -46,6 +47,12 @@ const GATES = {
     note: 'cast-tv gets its own app password, listed under Settings → Security on your Nextcloud server, where it can be revoked.',
     expired: 'The Nextcloud sign-in is no longer valid',
     expiredBody: 'The server no longer accepts cast-tv’s app password (revoked under Settings → Security, or removed). This list is what was fetched last; connect again to keep going.',
+  },
+  folders: {
+    title: 'Add a folder',
+    body: 'Add a folder on this computer: its films and photos, and those in its subfolders, appear here. This tab is on this computer only; the phone never sees it.',
+    folder: true,            // the folder form (Choose folder…, a typed path) instead of a Connect button
+    note: '',
   },
 };
 // a list request that answered this way means the sign-in is gone: the status is fetched at once
@@ -92,6 +99,9 @@ function castTv() {
     linkNote: '',            // why the last pasted share link was refused; the status poll leaves it alone
     quitNote: '',            // what the last Quit answered; the status poll leaves it alone
     menuNote: '',            // what the last menu-entry action answered; the status poll leaves it alone
+    folderInput: '',         // the path typed into the Folders form
+    folderNote: '',          // why the last Add or Choose folder did not go through; only the next attempt clears it
+    confirmRemove: '',       // the root id whose Remove waits for a second click; '*' for Remove all folders
     qrOpen: '',              // the phone address whose QR code is shown
     _qr: {},                 // address -> its QR code as one SVG path, made once
     ended: false,            // Quit went through: cast-tv is gone, nothing is polled any more
@@ -107,7 +117,7 @@ function castTv() {
     panel: false,
     toast: '',
     offline: false,
-    busy: { discover: false, connect: false, show: false, stop: false, cast: false, quit: false, menu: false },
+    busy: { discover: false, connect: false, show: false, stop: false, cast: false, quit: false, menu: false, folder: false },
     gateNote: {},
     dismissedCast: null,
     dismissedShowId: null,
@@ -250,6 +260,7 @@ function castTv() {
         const d = s.detail || {};
         if (d.account || d.age) return d.account || d.age;
         if (typeof d.picks === 'number') return d.picks ? d.picks + ' picked' : 'nothing picked yet';
+        if (Array.isArray(d.roots)) return d.roots.length === 1 ? '1 folder' : d.roots.length + ' folders';
         return 'connected';
       }
       if (s.state === 'expired') return this.gate(name).window ? 'reconnect needed' : 'sign-in expired';
@@ -260,8 +271,10 @@ function castTv() {
         return step === 'code' ? 'enter the code…' : (step === 'consent' ? 'waiting for consent…' : 'connecting…');
       }
       if (s.detail && s.detail.stored) return 'checking…';
-      return 'not connected';
+      return name === 'folders' ? 'no folders' : 'not connected';
     },
+    // the tabs this page shows: a host-only source (Folders) only on the computer running cast-tv
+    visibleTabs() { return SOURCES.filter(s => !s.hostOnly || !!this.status.host); },
     headerLine(name) {
       const d = this.source(name) && this.source(name).detail;
       if (!d) return '';
@@ -342,6 +355,7 @@ function castTv() {
     async disconnect(name) {
       if (this.busy.connect || this.disconnecting) return;
       this.disconnecting = name;
+      if (name === 'folders') this.confirmRemove = '';
       delete this.lists[name];                                    // the gate shows: listVisible needs a list
       this.selection = this.selection.filter(it => it.source !== name);
       delete this._verified[name];
@@ -507,6 +521,69 @@ function castTv() {
       }
       this.busy.connect = false;
     },
+    // ------------------------------------------------------------ Folders: the owner's folders on this computer
+    // the form (Choose folder…, a typed path) sits on the gate and above the root tiles, never inside a folder
+    folderBar(name) {
+      if (name !== 'folders' || !this.connected(name)) return false;
+      const l = this.lists[name];
+      return !l || !l.path;
+    },
+    rootInfo(id) {
+      const s = this.source('folders');
+      const roots = (s && s.detail && s.detail.roots) || [];
+      return roots.find(r => r.id === id) || null;
+    },
+    // the top level of the Folders tab lists the added folders: each has Remove
+    atRoots(name) { return name === 'folders' && this.folderBar(name); },
+    rootMissing(id) { const r = this.rootInfo(id); return !!r && !!r.missing; },
+    async afterFolderChange() {
+      await this.refresh();
+      if (this.connected('folders')) await this.loadList('folders', false, null);
+    },
+    async addFolder() {
+      const path = this.folderInput.trim();
+      if (!path || this.busy.folder) return;
+      this.busy.folder = true;
+      this.folderNote = '';
+      try {
+        await api('POST', '/api/sources/folders/connect', { path });
+        this.folderInput = '';
+        await this.afterFolderChange();
+      } catch (e) {
+        this.folderNote = String(e.message || '').split('\n')[0] + (e.hint ? ' ' + e.hint : '');
+      }
+      this.busy.folder = false;
+    },
+    async chooseFolder() {
+      if (this.busy.folder) return;
+      this.busy.folder = true;
+      this.folderNote = '';
+      try {
+        const d = await api('POST', '/api/sources/folders/choose');
+        if (d && d.added) await this.afterFolderChange();          // cancelled: nothing changes
+      } catch (e) {
+        this.folderNote = String(e.message || '').split('\n')[0] + (e.hint ? ' ' + e.hint : '');
+      }
+      this.busy.folder = false;
+    },
+    // Remove asks once in place (no browser dialog): the first click arms it, the second removes
+    async removeFolder(id) {
+      if (this.confirmRemove !== id) { this.confirmRemove = id; return; }
+      this.confirmRemove = '';
+      try {
+        await api('POST', '/api/sources/folders/remove', { root: id });
+        await this.afterFolderChange();
+      } catch (e) { this.flash(String(e.message || '').split('\n')[0]); }
+    },
+    // the header's Disconnect: on Folders it reads "Remove all folders" and asks once in place too
+    disconnectLabel(name) {
+      if (name !== 'folders') return 'Disconnect';
+      return this.confirmRemove === '*' ? 'Remove all folders?' : 'Remove all folders';
+    },
+    disconnectClick(name) {
+      if (name === 'folders' && this.confirmRemove !== '*') { this.confirmRemove = '*'; return; }
+      this.disconnect(name);
+    },
     visible(list) {
       if (this.filter === 'all') return list;
       return list.filter(it => it.kind === this.filter);
@@ -556,9 +633,14 @@ function castTv() {
       } catch (e) { this.flash(e.message); }
       this.busy.show = false;
     },
+    // a show whose items came without ids (Folders, seen from the phone) can only be restarted on this computer
+    canRestart() {
+      const show = this.status.show;
+      return !!show && !!show.items && show.items.length > 0 && show.items.every(it => it.id != null);
+    },
     async restartShow() {
       const show = this.status.show;
-      if (!show || !show.items || !show.items.length) return;
+      if (!this.canRestart()) return;
       try {
         await api('POST', '/api/show', {
           items: show.items.map(s => ({ source: s.source, id: s.id })),

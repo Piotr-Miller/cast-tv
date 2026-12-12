@@ -430,6 +430,50 @@ def test_show_brings_the_window_forward(fake_webview):
 
 
 # ---------------------------------------------------------- the lifetime through cli.ui
+def test_choose_folder_over_the_window(fake_webview):
+    """S-18: the system folder dialog over the window: the path, None on cancel, no_window, one at a time."""
+    from castlib.errors import ConfigError
+    with pytest.raises(ConfigError) as e:
+        window.choose_folder()
+    assert e.value.code == "no_window"
+    answers = {}
+
+    def owner():
+        assert fake_webview.on_shown.wait(5)
+        w = fake_webview.windows[0]
+        gate, release = threading.Event(), threading.Event()
+        replies = [("/home/p/Videos",), None, []]
+
+        def dialog(kind):
+            w.calls.append(("create_file_dialog", kind))
+            if len(w.calls) == 1:
+                gate.set()
+                release.wait(5)
+            return replies.pop(0)
+        w.create_file_dialog = dialog
+        first = {}
+        t = _in_thread(lambda: first.setdefault("path", window.choose_folder()))
+        assert gate.wait(5)
+        try:
+            window.choose_folder()
+        except ConfigError as err:
+            answers["second"] = err.code
+        release.set()
+        t.join(5)
+        answers["chosen"] = first["path"]
+        answers["cancelled"] = (window.choose_folder(), window.choose_folder())
+        answers["kinds"] = [c[1] for c in w.calls]
+        window.destroy()
+    t = _in_thread(owner)
+    assert window.run(object(), "http://127.0.0.1:1/ui/") == "closed"
+    t.join(5)
+    assert answers["second"] == "dialog_open" and answers["chosen"] == "/home/p/Videos"
+    assert answers["cancelled"] == (None, None) and answers["kinds"] == [20, 20, 20]   # FileDialog.FOLDER
+    with pytest.raises(ConfigError) as e:
+        window.choose_folder()                                   # the window is gone
+    assert e.value.code == "no_window"
+
+
 @pytest.fixture
 def window_cli(app, fake_webview, monkeypatch, tmp_path):
     """``cli.ui`` on the ``app`` fixture (a FakeTV) with a video playing; ``App.start``'s arguments are recorded."""

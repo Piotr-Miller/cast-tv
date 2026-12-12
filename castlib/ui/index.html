@@ -177,7 +177,7 @@
         <div class="t" x-text="status.show.state === 'finished' ? 'Show finished' : 'Show ended'"></div>
         <div class="s" x-text="status.show.state === 'finished' ? 'The TV is back on its own input.' : (status.show.state === 'cancelled' ? 'Something else was cast in the meantime.' : 'Stopped.')"></div>
         <div class="actions">
-          <button class="primary" @click="restartShow()">From the start</button>
+          <button class="primary" x-show="canRestart()" @click="restartShow()">From the start</button>
           <button @click="dismissShow()">Dismiss</button>
         </div>
       </div>
@@ -187,7 +187,7 @@
   <!-- tabs -->
   <nav class="tabs">
     <div class="list">
-      <template x-for="s in sourceTabs" :key="s.name">
+      <template x-for="s in visibleTabs()" :key="s.name">
         <button class="tab" :class="{on: tab === s.name}" @click="tab = s.name">
           <span class="label" x-text="s.label"></span>
           <span class="hint" x-text="sourceHint(s.name)"></span>
@@ -276,7 +276,18 @@
             </template>
           </div>
         </template>
-        <template x-if="!gate(tab).window">
+        <!-- Folders: the system dialog in the window, or a typed path; on this computer only -->
+        <template x-if="gate(tab).folder">
+          <div class="folderform">
+            <button class="primary" x-show="status.window" @click="chooseFolder()" :disabled="busy.folder" x-text="busy.folder ? 'Waiting for the dialog…' : 'Choose folder…'"></button>
+            <form class="paste" @submit.prevent="addFolder()">
+              <input type="text" x-model="folderInput" placeholder="Full path of a folder on this computer" autocomplete="off" spellcheck="false" aria-label="Folder path">
+              <button type="submit" :disabled="busy.folder || !folderInput.trim()" x-text="busy.folder ? 'Adding…' : 'Add'"></button>
+            </form>
+            <div class="later" x-show="folderNote" x-text="folderNote"></div>
+          </div>
+        </template>
+        <template x-if="!gate(tab).window && !gate(tab).folder">
           <div>
             <!-- Google consent: runs in a browser on the computer hosting cast-tv; this page flips by itself -->
             <template x-if="connecting(tab) && connectStep(tab) === 'consent'">
@@ -383,8 +394,21 @@
         <span class="n" x-text="items(tab).length"></span>
         <button class="ghost tiny" @click="loadList(tab)" :disabled="listOf(tab).loading || expired(tab)" title="Fetch the list again">Refresh</button>
         <span class="age" x-text="headerLine(tab)"></span>
-        <button class="ghost tiny" x-show="canDisconnect(tab)" @click="disconnect(tab)" :disabled="busy.connect || !!disconnecting" title="Forget this sign-in on this computer">Disconnect</button>
+        <button class="ghost tiny" x-show="canDisconnect(tab)" @click="disconnectClick(tab)" :disabled="busy.connect || !!disconnecting" :title="tab === 'folders' ? 'Forget every added folder; the files stay on disk' : 'Forget this sign-in on this computer'" x-text="disconnectLabel(tab)"></button>
       </h2>
+      <!-- Folders: adding stays above the added folders; inside a folder only the breadcrumbs lead back -->
+      <template x-if="folderBar(tab)">
+        <div class="pickbar">
+          <div class="folderform">
+            <button class="primary" x-show="status.window" @click="chooseFolder()" :disabled="busy.folder" x-text="busy.folder ? 'Waiting for the dialog…' : 'Choose folder…'"></button>
+            <form class="paste" @submit.prevent="addFolder()">
+              <input type="text" x-model="folderInput" placeholder="Full path of a folder on this computer" autocomplete="off" spellcheck="false" aria-label="Folder path">
+              <button type="submit" :disabled="busy.folder || !folderInput.trim()" x-text="busy.folder ? 'Adding…' : 'Add'"></button>
+            </form>
+            <div class="later" x-show="folderNote" x-text="folderNote"></div>
+          </div>
+        </div>
+      </template>
       <!-- Google Photos: the pick happens in Google's own picker, on any device; the picks land here -->
       <div class="pickbar" x-show="tab === 'gphotos' && !expired(tab)" x-cloak>
         <template x-if="!connected(tab)">
@@ -421,11 +445,16 @@
       </nav>
       <div class="folders" x-show="listOf(tab).folders.length" x-cloak>
         <template x-for="f in listOf(tab).folders" :key="f.id">
-          <button class="folder" @click="openFolder(tab, f.id)" :disabled="listOf(tab).loading" :title="f.name">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
-            <span class="fn" x-text="f.name"></span>
-            <span class="fc" x-show="f.count != null" x-text="f.count"></span>
-          </button>
+          <span class="folderitem">
+            <button class="folder" @click="openFolder(tab, f.id)" :disabled="listOf(tab).loading" :title="atRoots(tab) && rootInfo(f.id) ? rootInfo(f.id).path : f.name">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+              <span class="fn" x-text="f.name"></span>
+              <span class="fc" x-show="f.count != null" x-text="f.count"></span>
+              <span class="fc missing" x-show="atRoots(tab) && rootMissing(f.id)">not found</span>
+            </button>
+            <!-- an added folder: Remove asks once in place; the files stay on disk -->
+            <button class="ghost tiny remove" x-show="atRoots(tab)" @click="removeFolder(f.id)" :title="'Forget this folder; its files stay on disk'" x-text="confirmRemove === f.id ? 'Remove?' : 'Remove'"></button>
+          </span>
         </template>
       </div>
       <div class="grid" x-show="visible(items(tab)).length">

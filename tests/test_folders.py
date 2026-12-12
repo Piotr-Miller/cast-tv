@@ -371,6 +371,32 @@ def test_bad_photo_thumb_is_404(app, tree):
     assert resp.headers["X-Content-Type-Options"] == "nosniff" and body.startswith(b"\xff\xd8\xff")
 
 
+def test_choose_adds_the_folder(cfg, tree):
+    """The dialog's folder is added; a cancelled dialog adds nothing; no window is an error the UI shows."""
+    media, _ = tree
+    src = FoldersSource()
+    picks = [str(media), None]
+    src._chooser = lambda: picks.pop(0)
+    d = src.choose({})
+    assert d["added"]["name"] == "Media" and d["added"]["path"] == os.path.realpath(media)
+    assert d["status"]["state"] == "connected"
+    d = src.choose({})
+    assert d["added"] is None and len(d["status"]["detail"]["roots"]) == 1
+
+    def no_window():
+        raise ConfigError("no_window", "The folder dialog opens in the cast-tv window; type the path instead.")
+    src._chooser = no_window
+    with pytest.raises(ConfigError) as e:
+        src.choose({})
+    assert e.value.code == "no_window"
+
+
+def test_choose_without_a_window_answers_no_window(app):
+    """Over HTTP, with no cast-tv window in this process: the error, not a crash."""
+    status, _, d = _json(app.base_url, "POST", "/api/sources/folders/choose", {})
+    assert status == 400 and d["error"]["code"] == "no_window"
+
+
 # ------------------------------------------------------- this computer only
 
 class _Lan:
@@ -402,6 +428,7 @@ def test_folders_refused_from_lan_address(app, tree, monkeypatch):
                                ("GET", "/api/sources/folders/thumb/" + film["id"], None),
                                ("POST", "/api/sources/folders/connect", {"path": str(media)}),
                                ("POST", "/api/sources/folders/remove", {"root": rid}),
+                               ("POST", "/api/sources/folders/choose", {}),
                                ("POST", "/api/sources/folders/disconnect", {})):
         status, _, d = _json(app.base_url, method, path, body)
         assert status == 403 and d["error"]["code"] == "forbidden_host_only", path
