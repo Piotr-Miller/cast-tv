@@ -256,19 +256,20 @@ def test_cast_and_stop_over_api(app, tmp_path):
     item = item_for_path(str(clip))
     app.local.remember(item)
     token = item.source_id
-    assert token != str(clip) and "/" not in token       # opaque: the path never leaves the process
+    assert token != str(clip) and "/" not in token and "\\" not in token   # opaque: the path never leaves the process
     app.tv_fake.video_script = ["PLAYING"]
     _, _, s = _json(app.base_url, "GET", "/api/status")
     assert s["session"] == [{"source": "local", "id": token, "name": "clip", "kind": "video",
                              "date": None, "width": None, "height": None, "duration": None,
                              "size": 100, "thumb": None, "warn": None, "variants": None,
                              "mime": "video/mp4"}]
-    assert str(tmp_path) not in json.dumps(s)
+    in_json = json.dumps(str(tmp_path))[1:-1]           # as JSON text shows it (Windows: \\ doubled)
+    assert in_json not in json.dumps(s)
     status, _, d = _json(app.base_url, "POST", "/api/cast", {"source": "local", "id": str(clip)})
     assert status == 404 and d["error"]["code"] == "unknown_item"   # paths are not ids
     status, _, d = _json(app.base_url, "POST", "/api/cast", {"source": "local", "id": token})
     assert status == 202 and d["cast"]["state"] in ("preparing", "starting", "playing")
-    assert d["cast"]["id"] is None or str(tmp_path) not in json.dumps(d)
+    assert d["cast"]["id"] is None or in_json not in json.dumps(d)
 
     def playing():
         _, _, s = _json(app.base_url, "GET", "/api/status")
