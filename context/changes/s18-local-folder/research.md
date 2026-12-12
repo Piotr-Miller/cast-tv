@@ -390,3 +390,38 @@ For the plan:
   From the LAN, `/api/status` reads `folders: {"state": "host_only"}` and `host: false`.
   `/api/errors` shows that error with the generic message, no hint and no item. In both answers
   the folder's path, the root id and the file id occur 0 times.
+
+### Row 2.4 — 2026-12-12, Fedora laptop (Wi-Fi `wlo1` 192.168.50.198), TV 83" OLED (192.168.50.142), commit 2e57ccc
+
+- Material: the branch window (`python -m castlib`, port 8895, the owner's own config) with two
+  of the owner's folders added from the Folders tab, `~/Nextcloud` and `~/OneDrive/Pictures`;
+  a film and a HEIC photo from them.
+- The owner reported that everything in the row worked: Choose folder… opened the system folder
+  dialog and the chosen folder appeared as a tile; a subfolder opened and listed its files; a film
+  played on the TV and jumped to the position set on the seek bar; the HEIC photo showed on the
+  TV.
+- Read from `/api/status` on this computer afterwards: `cast.source = "folders"`,
+  `name = "shelf-christmas-decoration"`, `kind = "photo"`, `mime = "image/heic"`,
+  `converted = true`, `state = "playing"`, `tv_state = "PLAYING"`; the TV fetched 6 requests.
+
+### Row 2.5 — 2026-12-12, Fedora laptop, commit 2e57ccc
+
+- Material: the same branch window and the owner's config as row 2.4.
+- The owner typed `/home/piotrmiller/Videos` into the Folders path field and pressed Add; a third
+  tile appeared. After the window was closed with its close button and started again,
+  `/api/sources/folders/status` listed all three roots (`Nextcloud`, `Pictures`, `Videos`), so the
+  saved list survives a restart.
+- The owner reported that Remove on the Videos tile asked once in place and removed the tile on
+  the second click, and that Remove all folders asked once ("Remove all folders?") and then showed
+  the Add a folder form; the owner then added the two folders back.
+
+### Row 2.6 — 2026-12-12, Fedora laptop and the owner's phone on the same Wi-Fi, TV 83" OLED, commit 2e57ccc
+
+- Material: the same branch window (port 8895); the phone's browser on
+  `http://192.168.50.198:8895/ui/`; a slideshow of 3–4 photos from the owner's
+  `~/OneDrive/Pictures` started in the window's Folders tab.
+- The owner reported: the phone shows no Folders tab; while the Folders slideshow ran, the phone
+  showed the current and next photo names, no folder path and no From the start button; Stop on
+  the phone stopped the show on the TV.
+- Read from `/api/status` on this computer afterwards: the last cast was `source = "folders"`,
+  `kind = "photo"`, `state = "stopped"`, `show = null`.

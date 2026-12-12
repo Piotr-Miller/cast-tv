@@ -470,9 +470,9 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Manual
 
-- [ ] 2.4 Fedora: Choose folder, subfolders, cast a film with seek and a HEIC photo
-- [ ] 2.5 Fedora: second folder by typed path, restart keeps folders, Remove and Remove all folders
-- [ ] 2.6 Fedora: the phone has no Folders tab and sees only names of a Folders slideshow
+- [x] 2.4 Fedora: Choose folder, subfolders, cast a film with seek and a HEIC photo — accepted at 2e57cccb24b8b315093b06b2cf70f3eb41381833
+- [x] 2.5 Fedora: second folder by typed path, restart keeps folders, Remove and Remove all folders — accepted at 2e57cccb24b8b315093b06b2cf70f3eb41381833
+- [x] 2.6 Fedora: the phone has no Folders tab and sees only names of a Folders slideshow — accepted at 2e57cccb24b8b315093b06b2cf70f3eb41381833
 - [ ] 2.7 Windows 11: Choose folder opens the Windows dialog and a film plays
 
 ### Phase 3: Documents
