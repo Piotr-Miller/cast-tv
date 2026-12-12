@@ -425,3 +425,9 @@ For the plan:
   the phone stopped the show on the TV.
 - Read from `/api/status` on this computer afterwards: the last cast was `source = "folders"`,
   `kind = "photo"`, `state = "stopped"`, `show = null`.
+
+### Row 3.2 — 2026-12-12, the owner on GitHub (PR #124 → Files changed), commit 1f9ab2a
+
+- Material: the `### Folders` section of `README.md` and FR-016 in `context/foundation/prd.md`
+  as shown in PR #124.
+- The owner read both and confirmed they match what the window does ("1 ok").
