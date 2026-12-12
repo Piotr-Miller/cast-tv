@@ -49,6 +49,11 @@ def _symlink(target, link):
         pytest.skip("symlinks are not available here")
 
 
+def _in_json(path):
+    """``path`` as it appears inside JSON text (Windows backslashes doubled)."""
+    return json.dumps(str(path))[1:-1]
+
+
 def _rid(src, path):
     return next(r["id"] for r in src.status()["detail"]["roots"] if r["path"] == os.path.realpath(path))
 
@@ -460,7 +465,7 @@ def test_status_redacted_for_lan(app, tree, monkeypatch):
     _, _, s = _json(app.base_url, "GET", "/api/status")
     assert s["sources"]["folders"] == {"state": "host_only"}
     assert s["sources"]["onedrive"]["state"] == "disconnected"
-    assert str(media) not in json.dumps(s)
+    assert _in_json(media) not in json.dumps(s)
 
 
 def test_cast_summary_has_no_path_on_lan(app, tree, monkeypatch):
@@ -480,7 +485,7 @@ def test_cast_summary_has_no_path_on_lan(app, tree, monkeypatch):
     assert s["cast"]["name"] == "clip" and s["cast"]["id"] is None and s["cast"]["source"] == "folders"
     assert s["cast"]["state"] == "playing" and not {"size", "mime", "width", "height"} & set(s["cast"])
     dumped = json.dumps(s)
-    assert str(media) not in dumped and film["id"] not in dumped
+    assert _in_json(media) not in dumped and film["id"] not in dumped
     status, _, d = _json(app.base_url, "POST", "/api/stop")
     assert status == 200 and d["cast"]["id"] is None and film["id"] not in json.dumps(d)
 
@@ -501,7 +506,7 @@ def test_lan_errors_redacted_unreadable_photo(app, tree, monkeypatch):
     _json(app.base_url, "POST", "/api/cast", {"source": "folders", "id": photo.id})
     wait_for(lambda: any(e["code"] == "photo_unreadable" for e in app.errors.list()))
     _, _, mine = _json(app.base_url, "GET", "/api/errors")
-    assert str(media) in json.dumps(mine)                 # this computer keeps the detail
+    assert _in_json(media) in json.dumps(mine)                 # this computer keeps the detail
     lan.on = True
     _, _, theirs = _json(app.base_url, "GET", "/api/errors")
     err = next(e for e in theirs["errors"] if e["source"] == "folders")
@@ -509,7 +514,7 @@ def test_lan_errors_redacted_unreadable_photo(app, tree, monkeypatch):
     assert err["message"].startswith("A Folders cast failed")
     _, _, s = _json(app.base_url, "GET", "/api/status")
     for dumped in (json.dumps(theirs), json.dumps(s)):
-        assert str(media) not in dumped and photo.id not in dumped
+        assert _in_json(media) not in dumped and photo.id not in dumped
 
 
 def test_lan_errors_redacted_dts_hint(app, tree, monkeypatch):
@@ -525,7 +530,7 @@ def test_lan_errors_redacted_dts_hint(app, tree, monkeypatch):
     lan.on = True
     _, _, theirs = _json(app.base_url, "GET", "/api/errors")
     err = next(e for e in theirs["errors"] if e["code"] == "dts_audio")
-    assert err["hint"] is None and str(media) not in json.dumps(theirs)
+    assert err["hint"] is None and _in_json(media) not in json.dumps(theirs)
 
 
 def test_lan_show_redacted_mixed(app, tree, tmp_path, monkeypatch):
@@ -552,7 +557,7 @@ def test_lan_show_redacted_mixed(app, tree, tmp_path, monkeypatch):
         assert set(it) == {"source", "id", "name", "kind"}, it
     assert show["items"][1]["size"] and show["next"]["id"] == item.source_id   # other sources keep it all
     dumped = json.dumps(s)
-    assert str(media) not in dumped and all(p.id not in dumped for p in photos_)
+    assert _in_json(media) not in dumped and all(p.id not in dumped for p in photos_)
 
 
 def test_malformed_source_is_400(app):
