@@ -94,9 +94,10 @@ it is the same UI. Started from a terminal, cast-tv prints the addresses there t
   banner that lists every network interface the search went out on and how many devices
   answered on each, with "search again" and a field for the TV's address.
 - **Five tabs**, each behind its own connection step - GoPro, OneDrive, Google Photos,
-  Nextcloud and Folders (setup below; Folders only on this computer). Ticking items builds a selection that survives switching tabs, so one
-  slideshow can mix sources. A connected or expired tab has **Disconnect** (top of its list, or
-  under the button on its sign-in screen), which forgets that sign-in on this computer.
+  Nextcloud and Folders (setup below; Folders only on this computer). Ticking items builds a
+  selection that survives switching tabs, so one slideshow can mix sources. A connected or expired
+  tab has **Disconnect** (top of its list, or under the button on its sign-in screen), which
+  forgets that sign-in on this computer.
 - **Casting** replaces whatever plays. **Start show** plays the selection in the order it was
   ticked: a photo holds for the interval (8 s by default, adjustable, remembered), a video plays
   to its end. Pause, next, previous and stop are in the slideshow bar.
