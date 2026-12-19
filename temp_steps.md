@@ -1,4 +1,4 @@
-# Next steps (2026-12-19, S-18 Folders merged and archived; the after-merge PR next; then S-19)
+# Next steps (2026-12-19, S-18 Folders merged and archived; S-19 Phase 1 next)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -6,8 +6,8 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 ## Where it stands
 
 - **S-18 Folders** is merged (PR #124, rebase, main `6075aee`, 2026-12-19) and archived as
-  completed on branch `s18-after-merge` (`context/archive/2026-12-11-s18-local-folder/`, archive
-  commit `2bef35b`): its SHAs are rewritten from `main`, the roadmap shows S-18 done. Every
+  completed (PR #129, main `8dee878`; `context/archive/2026-12-11-s18-local-folder/`, archive
+  commit `b839e62`): its SHAs are rewritten from `main`, the roadmap shows S-18 done. Every
   manual row is confirmed (2.7 on Windows 11 on 2026-12-19). The one impl review covered Phase 1
   only; Phases 2-3 were not reviewed (archive warning, owner chose Completed).
 - **S-19 film thumbnails** (`context/changes/s19-film-thumbnails/`, branch
@@ -42,11 +42,12 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
    the given pattern(s).`; to go into the S-19 research at step 7).
 - [x] 5. The owner merges PR #124 with **Rebase and merge**. **Done 2026-12-19** (main `6075aee`).
 - [x] 6. After 5: Claude writes the S-18 plan's SHAs again from `main` and archives the change.
-   **Done 2026-12-19** on branch `s18-after-merge` (`eb86dfe` SHAs, `2bef35b` archive, `d500da6`
-   sync record), pushed with its PR.
-- [ ] 7. The owner merges the `s18-after-merge` PR with **Rebase and merge** and writes "gotowe".
-- [ ] 8. After 7: the merge gives `chore(archive): close s18-local-folder` a new SHA; Claude writes
+   **Done 2026-12-19** (PR #129: `2d75ad3` SHAs, `b839e62` archive, `ed949d8` sync record).
+- [x] 7. The owner merges the `s18-after-merge` PR with **Rebase and merge** and writes "gotowe".
+   **Done 2026-12-19** (PR #129, main `8dee878`).
+- [x] 8. After 7: the merge gives `chore(archive): close s18-local-folder` a new SHA; Claude writes
    it into `archive_commit` of the archived `change.md` in a small PR (as #119 did for S-17).
+   **Done 2026-12-19** (`2bef35b` -> `b839e62`, branch `s18-archive-commit`, with its PR).
 - [ ] 9. After 7: Claude rebases `s19-film-thumbnails` onto the new `main`, writes step 4's
    `where.exe ffmpeg` answer into the S-19 research (Open Question 6) and starts
    `/rune-implement s19-film-thumbnails phase 1`.
