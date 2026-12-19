@@ -118,6 +118,7 @@ def proxy(handler, item, body=True):
         if not body:
             return
 
+        written = 0                        # what reached the client: a frame grab's cost (S-19, row 1.5)
         try:
             if trim:                       # skip to the requested offset
                 left = start
@@ -131,7 +132,11 @@ def proxy(handler, item, body=True):
                 if not chunk:
                     break
                 handler.wfile.write(chunk)
+                written += len(chunk)
                 if to_send is not None:
                     to_send -= len(chunk)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             handler.close_connection = True
+        finally:
+            handler.dbg(item, "%s %s  Range=%s -> wrote %d bytes" % (
+                handler.command, handler.path, wanted or "-", written))

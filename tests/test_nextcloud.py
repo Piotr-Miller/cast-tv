@@ -1294,3 +1294,203 @@ def test_first_file_id_wins_for_folders_and_files(fake, kinds):
     _sign_in(src, fake)
     listing = src.list()
     assert [e.name for e in listing.folders + listing.items] == ["first"]
+
+
+# ------------------------------------------------------------ film frames (S-19)
+FRAME = b"\xff\xd8\xff\xe0frame\xff\xd9"
+PREVIEW = b"\xff\xd8\xff\xe0" + b"\0" * 32                    # what the fake server's preview answers
+
+
+def _reading_ffmpeg(app, seen, answer=None, first=100):
+    """A stand-in ffmpeg that reads the first bytes of its input through cast-tv's media URL, as the real one does."""
+    def run(cmd, **kwargs):
+        url = urllib.parse.urlsplit(cmd[cmd.index("-i") + 1])
+        call = {"cmd": list(cmd), "items": list(app.registry.items()), "url": url}
+        status, _, body, _ = request("http://" + url.netloc, "GET", url.path, {"Range": "bytes=0-%d" % (first - 1)})
+        call["status"], call["read"] = status, body
+        seen.append(call)
+        if answer is not None:
+            return answer(cmd)
+        return subprocess.CompletedProcess(cmd, 0, FRAME, b"")
+    return run
+
+
+def _signed_in_app(app, fake):
+    src = app.sources["nextcloud"]
+    _sign_in(src, fake)
+    return src
+
+
+def _listed(app, path="Pictures"):
+    from tests.test_api import _json
+    status, _, d = _json(app.base_url, "GET", "/api/sources/nextcloud/list?path=" + urllib.parse.quote(path))
+    assert status == 200, d
+    return {e["id"]: e for e in d["items"]}
+
+
+def _codes(app):
+    return [e["code"] for e in app.errors.list()]
+
+
+def test_film_frame_through_the_media_url(app, fake):
+    from tests.conftest import use_frames
+    seen = []
+    use_frames(app, run=_reading_ffmpeg(app, seen))
+    _signed_in_app(app, fake)
+    film = _listed(app)["103"]
+    assert film["thumb"] == "/api/sources/nextcloud/thumb/103?v=71aa0c3e5b"
+    status, headers, body, _ = request(app.base_url, "GET", film["thumb"])
+    assert status == 200 and headers["Content-Type"] == "image/jpeg" and body == FRAME
+    (call,) = seen
+    assert call["url"].netloc == "127.0.0.1:%d" % app.server.port
+    assert call["url"].path.startswith("/m/%s/" % app.server.media_token)
+    assert call["status"] == 206 and call["read"] == fake.blobs["Pictures/PB014001.MOV"][:100]
+    sent = fake.of("GET")[-1]                                 # the relay fetched it with the app password
+    assert sent["path"] == ROOT + "Pictures/PB014001.MOV" and sent["headers"]["Range"] == "bytes=0-99"
+    status, _, body, _ = request(app.base_url, "GET", film["thumb"])
+    assert status == 200 and body == FRAME and len(seen) == 1   # the second time from the disk
+
+
+def test_grab_item_removed_after(app, fake):
+    from tests.conftest import use_frames
+    _signed_in_app(app, fake)
+    use_frames(app)
+    thumb = _listed(app)["103"]["thumb"]
+    outcomes = {"timeout": lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)),
+                "no frame": lambda cmd: subprocess.CompletedProcess(cmd, 1, b"", b"Invalid data found"),
+                "frame": None}
+    for name, answer in outcomes.items():
+        seen = []
+        use_frames(app, run=_reading_ffmpeg(app, seen, answer))   # a fresh maker: no failure remembered
+        status, _, _, _ = request(app.base_url, "GET", thumb)
+        assert status == (200 if answer is None else 404), name
+        items = seen[0]["items"]
+        assert [(i.source, i.source_id, i.download) for i in items] == [("nextcloud", "103", False)], name
+        assert app.registry.items() == [], name               # no media URL left reachable
+        status, _, _, _ = request(app.base_url, "GET", seen[0]["url"].path)
+        assert status == 404, name
+
+
+def test_password_not_in_ffmpeg_args(app, fake):
+    from tests.conftest import use_frames
+    seen = []
+    use_frames(app, run=_reading_ffmpeg(app, seen))
+    _signed_in_app(app, fake)
+    status, _, _, _ = request(app.base_url, "GET", _listed(app)["103"]["thumb"])
+    assert status == 200 and seen
+    password = fake.last_password
+    encoded = base64.b64encode(("%s:%s" % (LOGIN, password)).encode()).decode()
+    for call in seen:
+        args = " ".join(call["cmd"])
+        assert password not in args and encoded not in args and LOGIN not in args
+        assert fake.base not in args and ROOT not in args     # never the WebDAV address either
+
+
+def test_photo_keeps_server_preview(app, fake):
+    from tests.conftest import use_frames
+    seen = []
+    use_frames(app, run=_reading_ffmpeg(app, seen))
+    _signed_in_app(app, fake)
+    photo = _listed(app)["101"]
+    assert photo["thumb"] == "/api/sources/nextcloud/thumb/101"
+    status, headers, body, _ = request(app.base_url, "GET", photo["thumb"])
+    assert status == 200 and body == PREVIEW and seen == []
+    assert app.sources["nextcloud"].thumb_bytes("101") is None   # the route then asks thumb()
+
+
+def test_film_with_server_preview_keeps_it(app, fake):
+    from tests.conftest import use_frames
+    seen = []
+    use_frames(app, run=_reading_ffmpeg(app, seen))
+    fake.folders["Clips"] = multistatus([("Clips", "dir", "1", None, None, False),
+                                         ("Clips/A.MOV", "file", "201", "video/quicktime", None, True)])
+    _signed_in_app(app, fake)
+    film = _listed(app, "Clips")["201"]
+    assert film["thumb"] == "/api/sources/nextcloud/thumb/201"   # the server's preview, no ?v=
+    status, _, body, _ = request(app.base_url, "GET", film["thumb"])
+    assert status == 200 and body == PREVIEW and seen == []
+
+
+def test_disconnect_clears_frames(app, fake):
+    from tests.conftest import use_frames
+    from tests.test_api import _json
+    use_frames(app, run=_reading_ffmpeg(app, []))
+    _signed_in_app(app, fake)
+    status, _, _, _ = request(app.base_url, "GET", _listed(app)["103"]["thumb"])
+    folder = os.path.join(config.cache_dir(), "frames", "nextcloud")
+    assert status == 200 and len(os.listdir(folder)) == 1
+    status, _, d = _json(app.base_url, "POST", "/api/sources/nextcloud/disconnect", {})
+    assert status == 200 and d["state"] == "disconnected"
+    assert not os.path.exists(folder)
+
+
+def test_missing_ffmpeg_reported_once(app, fake):
+    # the app fixture's frame maker finds no ffmpeg
+    fake.folders["Photos"] = multistatus([("Photos", "dir", "1", None, None, False),
+                                          ("Photos/a.jpg", "file", "301", "image/jpeg", None, True)])
+    _signed_in_app(app, fake)
+    _listed(app, "Documents")
+    _listed(app, "Photos")
+    assert _codes(app) == []                                  # no film listed: nothing to say
+    for _ in range(3):
+        film = _listed(app)["103"]
+        assert film["thumb"] is None                          # the gradient; the frame is never asked for
+    assert _codes(app) == ["ffmpeg_missing"]
+    err = app.errors.list()[0]
+    assert err["message"].startswith("Film thumbnails need ffmpeg") and "ffmpeg" in err["hint"].lower()
+    assert err["source"] is None
+
+
+def test_server_preview_films_give_no_hint(app, fake):
+    fake.folders["Clips"] = multistatus([("Clips", "dir", "1", None, None, False),
+                                         ("Clips/A.MOV", "file", "201", "video/quicktime", None, True)])
+    fake.folders["Mixed"] = multistatus([("Mixed", "dir", "1", None, None, False),
+                                         ("Mixed/A.MOV", "file", "202", "video/quicktime", None, True),
+                                         ("Mixed/B.MOV", "file", "203", "video/quicktime", None, False)])
+    _signed_in_app(app, fake)
+    _listed(app, "Clips")
+    assert _codes(app) == []
+    _listed(app, "Mixed")
+    _listed(app, "Mixed")
+    assert _codes(app) == ["ffmpeg_missing"]
+
+
+def test_expired_failure_changes_the_url(app, fake):
+    from castlib import frames
+    from tests.conftest import use_frames
+    from tests.test_frames import Clock
+    clock = Clock()
+    answers = [lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)), None]
+    seen = []
+    use_frames(app, run=_reading_ffmpeg(app, seen, lambda cmd: answers.pop(0)(cmd) if answers[0] else
+                                        subprocess.CompletedProcess(cmd, 0, FRAME, b"")), clock=clock)
+    _signed_in_app(app, fake)
+    first = _listed(app)["103"]["thumb"]
+    status, _, _, _ = request(app.base_url, "GET", first)
+    assert status == 404 and len(seen) == 1                   # timed out
+    assert _listed(app)["103"]["thumb"] == first              # still remembered: the same URL
+    status, _, _, _ = request(app.base_url, "GET", first)
+    assert status == 404 and len(seen) == 1
+    clock.now += frames.RETRY_AFTER + 1
+    again = _listed(app)["103"]["thumb"]
+    assert again == first + "&r=1"                            # the folder opened again: a new URL
+    status, _, body, _ = request(app.base_url, "GET", again)
+    assert status == 200 and body == FRAME and len(seen) == 2
+
+
+def test_relay_logs_bytes_written(app, fake, capfd):
+    from tests.conftest import use_frames
+    _signed_in_app(app, fake)
+    app.debug = True                                          # cast-tv -d
+    use_frames(app, run=_reading_ffmpeg(app, [], first=100))
+    thumb = _listed(app)["103"]["thumb"]
+    capfd.readouterr()
+    status, _, _, _ = request(app.base_url, "GET", thumb)
+    assert status == 200
+    err = capfd.readouterr().err
+    assert "Range=bytes=0-99 -> wrote 100 bytes" in err
+    app.debug = False
+    app.frames.clear("nextcloud")
+    use_frames(app, run=_reading_ffmpeg(app, [], first=100))
+    status, _, _, _ = request(app.base_url, "GET", thumb)
+    assert status == 200 and "wrote" not in capfd.readouterr().err

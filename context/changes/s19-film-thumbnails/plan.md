@@ -384,10 +384,10 @@ None: a new cache folder, created on first use.
 
 #### Automated
 
-- [ ] 1.1 pyflakes is clean
-- [ ] 1.2 The full test suite passes
-- [ ] 1.3 The frame tests pass
-- [ ] 1.4 app.js parses
+- [x] 1.1 pyflakes is clean
+- [x] 1.2 The full test suite passes
+- [x] 1.3 The frame tests pass
+- [x] 1.4 app.js parses
 
 #### Manual
 

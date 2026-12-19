@@ -107,6 +107,7 @@ function castTv() {
     ended: false,            // Quit went through: cast-tv is gone, nothing is polled any more
     _picksSeq: null,         // picks_seq of the Google Photos list this page has fetched
     chooser: null,           // key of the tile whose variant chooser is open
+    failedThumbs: {},        // thumbnail URL -> true once its image failed to load (thumbFailed)
     selection: [],
     tab: 'gopro',
     filter: 'all',
@@ -848,6 +849,12 @@ function castTv() {
       const d = new Date(t * 1000);
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     },
+    // a tile image that failed to load stays hidden by its URL; a new URL for the same item (a film's
+    // frame asked again after a timeout: &r=) is shown again
+    thumbFailed(url) {
+      if (url && !this.failedThumbs[url]) this.failedThumbs = Object.assign({}, this.failedThumbs, { [url]: true });
+    },
+    thumbHidden(url) { return !!(url && this.failedThumbs[url]); },
     hueOf(name) {
       let h = 0;
       for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;

@@ -391,6 +391,26 @@ def test_thumb_route_proxies_and_404s(app, upstream):
     assert json.loads(body)["sources"]["fake"] == {"state": "connected", "detail": {}}
 
 
+def test_thumb_route_falls_back_to_thumb(app, upstream):
+    """``thumb_bytes`` first (a frame cast-tv made); when it gives nothing, the source's ``thumb()`` (S-19)."""
+    up = upstream(b"\xff\xd8\xffupstream", ctype="image/jpeg")
+    made = b"\xff\xd8\xff\xe0made\xff\xd9"
+
+    class Making(_FakeSource):
+        def thumb_bytes(self, source_id):
+            return {"made": (made, "image/jpeg"), "html": (b"<html>", "image/jpeg")}.get(source_id)
+    src = Making(up.base)
+    app.sources["fake"] = src
+    status, headers, body, conn = request(app.base_url, "GET", "/api/sources/fake/thumb/made")
+    assert status == 200 and body == made and headers["Content-Type"] == "image/jpeg" and src.thumbed == []
+    status, _, _, conn = request(app.base_url, "GET", "/api/sources/fake/thumb/html", conn=conn)
+    assert status == 404 and src.thumbed == []               # made, but not an image: no second try
+    status, _, body, conn = request(app.base_url, "GET", "/api/sources/fake/thumb/film", conn=conn)
+    assert status == 200 and body == b"\xff\xd8\xffupstream" and src.thumbed == ["film"]
+    status, _, _, _ = request(app.base_url, "GET", "/api/sources/fake/thumb/none", conn=conn)
+    assert status == 404 and src.thumbed == ["film", "none"]
+
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 8
 JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 8
 WEBP = b"RIFF\x10\0\0\0WEBPVP8 "

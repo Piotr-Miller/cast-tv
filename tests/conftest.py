@@ -268,6 +268,7 @@ def app(server, monkeypatch, tmp_path, fast_supervisor):
     monkeypatch.delenv("ONEDRIVE_CLIENT_ID", raising=False)
     srv, base = server
     a = App(srv)
+    use_frames(a, which=lambda name: None)                # no test runs the developer's own ffmpeg by accident
     tv = FakeTV(lambda: srv.registry)
     monkeypatch.setattr(dlna, "soap", tv.soap)
     a.use_tv("127.0.0.1", "http://127.0.0.1:1/avt", "Fake TV")
@@ -277,6 +278,20 @@ def app(server, monkeypatch, tmp_path, fast_supervisor):
         yield a
     finally:
         a.close()
+
+
+def _no_ffmpeg(cmd, **kwargs):
+    raise AssertionError("this test runs no ffmpeg: %r" % (cmd,))
+
+
+def use_frames(app, which=lambda name: "/usr/bin/ffmpeg", run=_no_ffmpeg, **kwargs):
+    """Give ``app`` a frame maker with a stand-in ``which`` and ``run``; returns it."""
+    from castlib import config, frames
+    maker = frames.FrameMaker(config.cache_dir(), app.errors.push, which=which, run=run, **kwargs)
+    app.frames = maker
+    for name in ("nextcloud", "folders"):
+        app.sources[name].frames = maker
+    return maker
 
 
 def wait_for(predicate, timeout=5.0, step=0.01):

@@ -9,6 +9,7 @@ uses it for a one-shot cast and for a slideshow; the UI drives it over
 from __future__ import annotations
 
 import collections
+import contextlib
 import errno
 import ipaddress
 import json
@@ -21,7 +22,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-from castlib import __version__, config, dlna, downloads, photos, shortcut, window
+from castlib import __version__, config, dlna, downloads, frames, photos, shortcut, window
 from castlib.discovery import control_urls, discover, lan_interfaces, local_ip, renderer_name, stale_addresses
 from castlib.dlna import AVT
 from castlib.errors import CastError, ConfigError, NotMedia, TVError
@@ -192,6 +193,10 @@ class App:
         for src in self.sources.values():
             if hasattr(src, "report"):          # a source's own refusal lands in Diagnostics (GoPro's first 401)
                 src.report = self.errors.push
+        self.frames = frames.FrameMaker(config.cache_dir(), self.errors.push)   # film tiles' frames (S-19)
+        for name in ("nextcloud", "folders"):
+            self.sources[name].frames = self.frames
+        self.sources["nextcloud"].media_url_for = self.frame_url
         self.stay_awake = StayAwake()
         self.addresses: list[str] = []
         self.started_at = time.time()
@@ -645,6 +650,21 @@ class App:
         if src is None:
             raise NotMedia("unknown_source", "No such source: %s" % name, source=name)
         return src
+
+    @contextlib.contextmanager
+    def frame_url(self, item):
+        """Register ``item`` for one frame grab; yield its media URL on loopback; remove it afterwards.
+
+        ffmpeg reads a remote film the way the TV would, through the relay, with
+        this run's media token only; the item is gone once the grab ends, even
+        when it failed or timed out.
+        """
+        item.debug = self.debug
+        self.registry.add(item)
+        try:
+            yield "http://127.0.0.1:%d/m/%s/%s" % (self.server.port, self.server.media_token, item.id)
+        finally:
+            self.registry.remove(item.id)
 
     def host_only_sources(self) -> set:
         """Sources only this computer may browse or cast (``host_only``): the Folders tab."""

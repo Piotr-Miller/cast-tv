@@ -1030,3 +1030,33 @@ def test_folder_tiles_from_a_second_page():
     assert len(l["folders"]) == 201 and l["folders"][-1]["id"] == "r1/z"
     assert [it["id"] for it in l["items"]] == ["1"] and l["next"] is None
     assert "GET " + FL + "?path=r1&page=200" in out["requests"]
+
+
+def test_failed_tile_shows_again_with_a_new_url():
+    """S-19: a failed tile image stays hidden by its URL; the folder opened again gives a film a new &r= URL, shown."""
+    html = _ui_text("index.html")
+    assert html.count('@error="thumbFailed(it.thumb)"') == 2 and html.count('x-show="!thumbHidden(it.thumb)"') == 2
+    assert "$el.hidden" not in html
+    old = "/api/sources/nextcloud/thumb/103?v=e103"
+    new = old + "&r=1"
+    film = _tile(103, kind="video", name="P103.MOV", thumb=old)
+    listing = {"items": [film], "folders": [], "crumbs": [{"id": "", "name": "Nextcloud"}]}
+    out = drive_ui([
+        {"answer": {"path": NC_LIST, "body": listing}},
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"])}, {"call": "refresh"},
+        {"call": "openFolder", "args": ["nextcloud", "Pictures"]},
+        {"read": "thumbHidden", "args": [old]},
+        {"call": "thumbFailed", "args": [old]},
+        {"call": "thumbFailed", "args": [None]},
+        {"read": "thumbHidden", "args": [old]},
+        {"answer": {"path": NC_LIST, "body": dict(listing, items=[dict(film, thumb=new)])}},
+        {"call": "openFolder", "args": ["nextcloud", "Pictures"]},
+        {"read": "listOf", "args": ["nextcloud"]},
+        {"read": "thumbHidden", "args": [new]},
+        {"read": "thumbHidden", "args": [old]},
+        {"read": "thumbHidden", "args": [None]},
+    ])
+    before, failed, listed, shown, still, nothing = out["reads"]
+    assert before is False and failed is True
+    assert [it["thumb"] for it in listed["items"]] == [new]
+    assert shown is False and still is True and nothing is False
