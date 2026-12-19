@@ -453,34 +453,34 @@ None. `folders.json` is new, and a missing file means no folders.
 
 #### Automated
 
-- [x] 1.1 pyflakes is clean — 5858a59
-- [x] 1.2 The full test suite passes, including tests/test_folders.py — 5858a59
+- [x] 1.1 pyflakes is clean — cfa9cf5
+- [x] 1.2 The full test suite passes, including tests/test_folders.py — cfa9cf5
 
 #### Manual
 
-- [x] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks — accepted at 4140ff785fe33faa094a911e706043349fc96a8a
+- [x] 1.3 From this laptop's LAN address the Folders routes answer 403, the status reads host_only, and no path or Folders id leaks — accepted at 84f3d9cc1af22adef8411b8777912eef14ff645e
 
 ### Phase 2: The Folders tab and the folder dialog
 
 #### Automated
 
-- [x] 2.1 The UI script parses — 4140ff7
-- [x] 2.2 pyflakes is clean — 4140ff7
-- [x] 2.3 The full test suite passes, including the UI tests — 4140ff7
+- [x] 2.1 The UI script parses — 84f3d9c
+- [x] 2.2 pyflakes is clean — 84f3d9c
+- [x] 2.3 The full test suite passes, including the UI tests — 84f3d9c
 
 #### Manual
 
-- [x] 2.4 Fedora: Choose folder, subfolders, cast a film with seek and a HEIC photo — accepted at 2e57cccb24b8b315093b06b2cf70f3eb41381833
-- [x] 2.5 Fedora: second folder by typed path, restart keeps folders, Remove and Remove all folders — accepted at 2e57cccb24b8b315093b06b2cf70f3eb41381833
-- [x] 2.6 Fedora: the phone has no Folders tab and sees only names of a Folders slideshow — accepted at 2e57cccb24b8b315093b06b2cf70f3eb41381833
-- [x] 2.7 Windows 11: Choose folder opens the Windows dialog and a film plays — accepted at 3f42c86c67e594949080019b180320e4b9f3b340
+- [x] 2.4 Fedora: Choose folder, subfolders, cast a film with seek and a HEIC photo — accepted at b5d5540c6e975d0b03cb78ac322a2f4bd147be58
+- [x] 2.5 Fedora: second folder by typed path, restart keeps folders, Remove and Remove all folders — accepted at b5d5540c6e975d0b03cb78ac322a2f4bd147be58
+- [x] 2.6 Fedora: the phone has no Folders tab and sees only names of a Folders slideshow — accepted at b5d5540c6e975d0b03cb78ac322a2f4bd147be58
+- [x] 2.7 Windows 11: Choose folder opens the Windows dialog and a film plays — accepted at 89ef4da3c71c433874b6d436d4a9ab4c436ad1f1
 
 ### Phase 3: Documents
 
 #### Automated
 
-- [x] 3.1 The full test suite still passes — dca2473
+- [x] 3.1 The full test suite still passes — bfcbabd
 
 #### Manual
 
-- [x] 3.2 The owner reads the README Folders section and FR-016 — accepted at 688076e5d2aa607cbd3e71183bc7f8aa03ef2e13
+- [x] 3.2 The owner reads the README Folders section and FR-016 — accepted at 0aeea038e62e1ed021cfde7b24a361d766cc4a56

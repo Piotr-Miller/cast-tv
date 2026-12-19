@@ -337,7 +337,7 @@ For the plan:
 
 ## Acceptance notes
 
-### Row 1.3 — 2026-12-11 23:30, Fedora laptop (Wi-Fi `wlo1` 192.168.50.198), commit 5858a59
+### Row 1.3 — 2026-12-11 23:30, Fedora laptop (Wi-Fi `wlo1` 192.168.50.198), commit cfa9cf5
 
 - **Setup:** this branch's cast-tv was run headless on port 8896 (`python -m castlib --no-browser -p
   8896`). `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` pointed at a scratch folder, so the owner's
@@ -361,7 +361,7 @@ For the plan:
   automated tests `test_cast_summary_has_no_path_on_lan` and `test_lan_show_redacted_mixed` cover
   it, and row 2.6 sees it on the phone.
 
-### Row 1.3, re-check after the impl-review fixes (2026-12-12 10:50, Fedora laptop, commit cfc8962)
+### Row 1.3, re-check after the impl-review fixes (2026-12-12 10:50, Fedora laptop, commit 6dc2842)
 
 - Material: the branch run with `-p 8896 --no-browser` and config and cache in a scratch folder
   (the owner's `folders.json` untouched); a scratch `Media/` with `photo.jpg`, `Sub/film.mp4` and
@@ -379,7 +379,7 @@ For the plan:
   allowlist (`test_cast_summary_has_no_path_on_lan`, `test_lan_show_redacted_mixed`), and row 2.6
   covers the phone.
 
-### Row 1.3, re-check after Phase 2 (2026-12-12, Fedora laptop, commit 4140ff7)
+### Row 1.3, re-check after Phase 2 (2026-12-12, Fedora laptop, commit 84f3d9c)
 
 - Same material and setup as the re-check above (port 8896, scratch config, scratch `Media/` with
   an unreadable `broken.jpg`; no TV answered).
@@ -391,7 +391,7 @@ For the plan:
   `/api/errors` shows that error with the generic message, no hint and no item. In both answers
   the folder's path, the root id and the file id occur 0 times.
 
-### Row 2.4 — 2026-12-12, Fedora laptop (Wi-Fi `wlo1` 192.168.50.198), TV 83" OLED (192.168.50.142), commit 2e57ccc
+### Row 2.4 — 2026-12-12, Fedora laptop (Wi-Fi `wlo1` 192.168.50.198), TV 83" OLED (192.168.50.142), commit b5d5540
 
 - Material: the branch window (`python -m castlib`, port 8895, the owner's own config) with two
   of the owner's folders added from the Folders tab, `~/Nextcloud` and `~/OneDrive/Pictures`;
@@ -404,7 +404,7 @@ For the plan:
   `name = "shelf-christmas-decoration"`, `kind = "photo"`, `mime = "image/heic"`,
   `converted = true`, `state = "playing"`, `tv_state = "PLAYING"`; the TV fetched 6 requests.
 
-### Row 2.5 — 2026-12-12, Fedora laptop, commit 2e57ccc
+### Row 2.5 — 2026-12-12, Fedora laptop, commit b5d5540
 
 - Material: the same branch window and the owner's config as row 2.4.
 - The owner typed `/home/piotrmiller/Videos` into the Folders path field and pressed Add; a third
@@ -415,7 +415,7 @@ For the plan:
   the second click, and that Remove all folders asked once ("Remove all folders?") and then showed
   the Add a folder form; the owner then added the two folders back.
 
-### Row 2.6 — 2026-12-12, Fedora laptop and the owner's phone on the same Wi-Fi, TV 83" OLED, commit 2e57ccc
+### Row 2.6 — 2026-12-12, Fedora laptop and the owner's phone on the same Wi-Fi, TV 83" OLED, commit b5d5540
 
 - Material: the same branch window (port 8895); the phone's browser on
   `http://192.168.50.198:8895/ui/`; a slideshow of 3–4 photos from the owner's
@@ -426,19 +426,19 @@ For the plan:
 - Read from `/api/status` on this computer afterwards: the last cast was `source = "folders"`,
   `kind = "photo"`, `state = "stopped"`, `show = null`.
 
-### Row 3.2 — 2026-12-12, the owner on GitHub (PR #124 → Files changed), commit 1f9ab2a
+### Row 3.2 — 2026-12-12, the owner on GitHub (PR #124 → Files changed), commit c2e4a08
 
 - Material: the `### Folders` section of `README.md` and FR-016 in `context/foundation/prd.md`
   as shown in PR #124.
 - The owner read both and confirmed they match what the window does ("1 ok").
 
-### Row 3.2, re-check after the README re-wrap (2026-12-12, the owner, commit 688076e)
+### Row 3.2, re-check after the README re-wrap (2026-12-12, the owner, commit 0aeea03)
 
-- `b8d7ef6` re-wrapped the Five tabs bullet in `README.md`; the text with whitespace collapsed
-  is identical to the one accepted at `1f9ab2a`. The owner confirmed the README Folders section
+- `b2fcceb` re-wrapped the Five tabs bullet in `README.md`; the text with whitespace collapsed
+  is identical to the one accepted at `c2e4a08`. The owner confirmed the README Folders section
   and FR-016 again ("potwierdzam 3.2").
 
-### Row 2.7 — 2026-12-19, Windows 11 Pro (10.0.26300) laptop (Wi-Fi 192.168.50.213), TV 83" OLED (192.168.50.142), commit 3f42c86
+### Row 2.7 — 2026-12-19, Windows 11 Pro (10.0.26300) laptop (Wi-Fi 192.168.50.213), TV 83" OLED (192.168.50.142), commit 89ef4da
 
 - Material: the branch window (`.venv\Scripts\python -m castlib`, port 8895, started by Claude;
   the installed 0.7.0 was not running), the owner's own config; two folders added from the
