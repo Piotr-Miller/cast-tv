@@ -522,7 +522,7 @@ class NextcloudSource:
 
     def list(self, path=None, page=None) -> Listing:
         rel = check_path(path)
-        _, _, gen = self._credential()
+        record, _, gen = self._credential()
         offset = 0
         if page not in (None, ""):
             if not isinstance(page, str) or not PAGE_RE.fullmatch(page):
@@ -534,7 +534,9 @@ class NextcloudSource:
                 self._check_generation(gen)
                 snap = self._snapshots.get(rel)
         folders, files, by_id = snap if snap is not None else self._snapshot(rel)
-        chunk = files[offset:offset + PAGE_SIZE]
+        # each page's tiles are made now: a film whose failed grab expired since
+        # the snapshot gets its new URL on a later page too
+        chunk = [self._entry(by_id[e.id], e.kind, record) for e in files[offset:offset + PAGE_SIZE]]
         end = offset + PAGE_SIZE
         if self.frames is not None and any(e.kind == "video" and not by_id[e.id]["preview"] for e in chunk):
             self.frames.note_film_listed()       # without ffmpeg, Diagnostics says once how to get it

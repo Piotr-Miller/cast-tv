@@ -1033,30 +1033,29 @@ def test_folder_tiles_from_a_second_page():
 
 
 def test_failed_tile_shows_again_with_a_new_url():
-    """S-19: a failed tile image stays hidden by its URL; the folder opened again gives a film a new &r= URL, shown."""
+    """S-19 review F4: a failed tile image hides, that element only; the same tile given a new URL (&r=) shows again.
+
+    A tile made again (the folder opened again) is a new element and tries its picture again, as before S-19.
+    """
     html = _ui_text("index.html")
-    assert html.count('@error="thumbFailed(it.thumb)"') == 2 and html.count('x-show="!thumbHidden(it.thumb)"') == 2
-    assert "$el.hidden" not in html
+    assert html.count('@error="thumbFailed($el, it.thumb)"') == 2 and html.count('x-effect="thumbRetry($el, it.thumb)"') == 2
+    assert "thumbHidden" not in html and "failedThumbs" not in _ui_text("app.js")
     old = "/api/sources/nextcloud/thumb/103?v=e103"
     new = old + "&r=1"
-    film = _tile(103, kind="video", name="P103.MOV", thumb=old)
-    listing = {"items": [film], "folders": [], "crumbs": [{"id": "", "name": "Nextcloud"}]}
+    probes = {"same": {}, "new": {}, "fine": {}, "new_failed": {}}
     out = drive_ui([
-        {"answer": {"path": NC_LIST, "body": listing}},
-        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"])}, {"call": "refresh"},
-        {"call": "openFolder", "args": ["nextcloud", "Pictures"]},
-        {"read": "thumbHidden", "args": [old]},
-        {"call": "thumbFailed", "args": [old]},
-        {"call": "thumbFailed", "args": [None]},
-        {"read": "thumbHidden", "args": [old]},
-        {"answer": {"path": NC_LIST, "body": dict(listing, items=[dict(film, thumb=new)])}},
-        {"call": "openFolder", "args": ["nextcloud", "Pictures"]},
-        {"read": "listOf", "args": ["nextcloud"]},
-        {"read": "thumbHidden", "args": [new]},
-        {"read": "thumbHidden", "args": [old]},
-        {"read": "thumbHidden", "args": [None]},
+        {"set": {name: {"hidden": False, "dataset": {}} for name in probes}},
+        {"call": "thumbFailed", "args": [{"$": "same"}, old]},
+        {"call": "thumbRetry", "args": [{"$": "same"}, old]},       # a listing again, the URL unchanged
+        {"call": "thumbFailed", "args": [{"$": "new"}, old]},
+        {"call": "thumbRetry", "args": [{"$": "new"}, new]},        # the failure expired: a new URL
+        {"call": "thumbRetry", "args": [{"$": "fine"}, old]},
+        {"call": "thumbFailed", "args": [{"$": "new_failed"}, old]},
+        {"call": "thumbRetry", "args": [{"$": "new_failed"}, new]},
+        {"call": "thumbFailed", "args": [{"$": "new_failed"}, new]},  # the new URL failed too
+        {"call": "thumbRetry", "args": [{"$": "new_failed"}, new]},
+        {"read": "same"}, {"read": "new"}, {"read": "fine"}, {"read": "new_failed"},
     ])
-    before, failed, listed, shown, still, nothing = out["reads"]
-    assert before is False and failed is True
-    assert [it["thumb"] for it in listed["items"]] == [new]
-    assert shown is False and still is True and nothing is False
+    same, shown, fine, failed_again = out["reads"]
+    assert same["hidden"] is True and shown["hidden"] is False and fine["hidden"] is False
+    assert failed_again["hidden"] is True and failed_again["dataset"]["failed"] == new

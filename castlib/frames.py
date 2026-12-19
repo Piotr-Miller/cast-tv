@@ -46,7 +46,8 @@ SOURCE_NAME = re.compile(r"[a-z0-9_-]{1,32}")
 DECODER_MISSING = re.compile(r"Decoder \(codec ([A-Za-z0-9_-]+)\) not found|[Nn]o decoder for codec ([A-Za-z0-9_-]+)")
 UNREADABLE = ("No such file or directory", "Permission denied", "Server returned", "Connection refused",
               "Connection reset", "Connection timed out", "Input/output error", "HTTP error",
-              "Network is unreachable", "Operation timed out")
+              "Network is unreachable", "Operation timed out",
+              "Stream ends prematurely", "Chunked encoding ended")   # the relay's upstream broke off
 TRANSIENT, FOR_RUN, RETRY = "transient", "run", "retry"
 
 
@@ -99,18 +100,23 @@ class FrameMaker:
     """One per app: finds ffmpeg once, runs at most ``SLOTS`` of it, keeps the frames on disk.
 
     ``report(CastError)`` receives at most one entry per run for each problem
-    (``ffmpeg_missing``, ``ffmpeg_cannot_decode``). A film ffmpeg read but could
-    not turn into a frame is not tried again in this run; a timeout or an
-    unreadable input is tried again after ``RETRY_AFTER`` seconds, and
-    ``retry_round`` then grows, so a listing can give the tile a new URL.
+    (``ffmpeg_missing``, ``ffmpeg_cannot_decode``), and one each time ``clear``
+    leaves frames behind. A film ffmpeg read but could not turn into a frame is
+    not tried again in this run; a timeout or an unreadable input is tried again
+    after ``RETRY_AFTER`` seconds, and ``retry_round`` then grows, so a listing
+    can give the tile a new URL. Requests for one film at once share one grab.
+    ``close()`` (Quit) refuses new grabs and stops the ffmpeg processes it runs.
+
+    ``run`` stands in for ``subprocess.run`` in tests; left out, the maker runs
+    ffmpeg itself and can stop it on ``close()``.
     """
 
-    def __init__(self, cache_root: str, report, which=shutil.which, run=subprocess.run,
+    def __init__(self, cache_root: str, report, which=shutil.which, run=None,
                  platform: str | None = None, clock=time.monotonic):
         self.root = os.path.join(cache_root, "frames")
         self._report = report
         self._which = which
-        self._run = run
+        self._run = run or self._run_tracked
         self._platform = platform or sys.platform
         self._clock = clock
         self._lock = threading.Lock()          # the lookup, generations, failures, rounds, reports
@@ -122,6 +128,9 @@ class FrameMaker:
         self._failed: collections.OrderedDict[tuple, float] = collections.OrderedDict()   # key -> retry at
         self._rounds: collections.OrderedDict[tuple, int] = collections.OrderedDict()
         self._reported: set[str] = set()
+        self._pending: dict[tuple, threading.Event] = {}   # (key, generation) -> set when its grab ends
+        self._procs: set[subprocess.Popen] = set()
+        self._closed = False
 
     # ---------------------------------------------------------- ffmpeg
     def _find(self) -> str | None:
@@ -167,11 +176,11 @@ class FrameMaker:
                 self._rounds.popitem(last=False)
 
     def _remember(self, k: tuple, kind: str) -> None:
-        with self._lock:
-            self._failed[k] = self._clock() + RETRY_AFTER if kind == TRANSIENT else float("inf")
-            self._failed.move_to_end(k)
-            while len(self._failed) > MEMORY:
-                self._failed.popitem(last=False)
+        """Caller holds _lock."""
+        self._failed[k] = self._clock() + RETRY_AFTER if kind == TRANSIENT else float("inf")
+        self._failed.move_to_end(k)
+        while len(self._failed) > MEMORY:
+            self._failed.popitem(last=False)
 
     def retry_round(self, source: str, key: str, version: str) -> int:
         """0 at first; one more each time a retryable failure of this film expires (``&r=`` in a thumb URL)."""
@@ -247,12 +256,38 @@ class FrameMaker:
                 total -= size
 
     def clear(self, source: str) -> None:
-        """Forget a source's frames (Nextcloud Disconnect, Remove all folders); a grab under way writes nothing."""
+        """Forget a source's frames (Nextcloud Disconnect, Remove all folders); a grab under way writes nothing.
+
+        A frame the system will not let go of (a file another program holds open)
+        stays, and Diagnostics names the folder; the sign-out itself goes on.
+        """
         folder = self._folder(source)
         with self._cache_lock:
             with self._lock:
                 self._gens[source] = self._gens.get(source, 0) + 1
+                for k in [k for k in self._failed if k[0] == source]:
+                    del self._failed[k]               # what was forgotten failed for the account that went
             shutil.rmtree(folder, ignore_errors=True)
+            left = os.path.exists(folder)
+        if left:
+            try:
+                self._report(CastError(
+                    "frames_not_cleared", "Some film thumbnails cast-tv kept could not be deleted.",
+                    hint="Close cast-tv, then delete the folder %s. cast-tv makes them again when they are needed."
+                    % folder))
+            except Exception:
+                pass
+
+    def close(self) -> None:
+        """Quit: refuse new grabs, wake requests waiting for one, and stop the ffmpeg processes still running."""
+        with self._lock:
+            self._closed = True
+            procs = list(self._procs)
+            waiting = list(self._pending.values())
+        for proc in procs:
+            _kill(proc)
+        for event in waiting:
+            event.set()
 
     # ---------------------------------------------------------- the frame
     def frame(self, source: str, key: str, version: str, open_input) -> bytes | None:
@@ -272,27 +307,45 @@ class FrameMaker:
             return hit
         with self._lock:
             self._expire(k)
-            if k in self._failed:
+            if self._closed or k in self._failed:
                 return None
             gen = self._gens.get(source, 0)
+            pending = (k, gen)
+            event = self._pending.get(pending)
+            leader = event is None
+            if leader:
+                event = self._pending[pending] = threading.Event()
+        if not leader:
+            event.wait()                              # another request makes this frame: its result is ours
+            return self._read(path)
+        try:
+            return self._make(k, gen, path, ffmpeg, open_input)
+        finally:
+            with self._lock:
+                self._pending.pop(pending, None)
+            event.set()                               # after the frame or the failure is kept
+
+    def _make(self, k: tuple, gen: int, path: str, ffmpeg: str, open_input) -> bytes | None:
+        source = k[0]
         with self._slots:
             hit = self._read(path)                    # made for another request while this one waited
             if hit is not None:
                 return hit
             with self._lock:
-                if k in self._failed or self._gens.get(source, 0) != gen:
+                if self._closed or k in self._failed or self._gens.get(source, 0) != gen:
                     return None
             try:
                 with open_input() as src:
                     data, failure = self._grab(ffmpeg, src)
             except Exception:
                 return None
-        if data is None:
-            self._remember(k, failure)
-            return None
         with self._cache_lock:
             with self._lock:
-                current = self._gens.get(source, 0) == gen
+                current = self._gens.get(source, 0) == gen and not self._closed
+                if data is None:
+                    if current and failure is not None:
+                        self._remember(k, failure)
+                    return None
             if not current:
                 return None                           # cleared meanwhile: the frame belongs to what was forgotten
             self._write(path, data)
@@ -302,6 +355,9 @@ class FrameMaker:
         data, kind = self._attempt(command(ffmpeg, src, seek=True))
         if data is not None or kind != RETRY:
             return data, kind
+        with self._lock:
+            if self._closed:
+                return None, None                     # Quit stopped the first attempt: nothing to remember
         data, kind = self._attempt(command(ffmpeg, src, seek=False))
         if data is not None:
             return data, None
@@ -328,6 +384,35 @@ class FrameMaker:
         if any(s in err for s in UNREADABLE):
             return None, TRANSIENT
         return None, RETRY
+
+    def _run_tracked(self, cmd: list[str], *, stdin, capture_output: bool, timeout: float,
+                     creationflags: int = 0) -> subprocess.CompletedProcess:
+        """``subprocess.run`` that ``close()`` can stop: the process is known while it runs."""
+        proc = subprocess.Popen(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                creationflags=creationflags)
+        with self._lock:
+            self._procs.add(proc)
+            closed = self._closed
+        try:
+            if closed:
+                _kill(proc)                           # Quit came while it started
+            try:
+                out, err = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                _kill(proc)
+                proc.communicate()
+                raise
+        finally:
+            with self._lock:
+                self._procs.discard(proc)
+        return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    try:
+        proc.kill()
+    except OSError:
+        pass                                          # it ended meanwhile
 
 
 def _unlink(path: str) -> bool:

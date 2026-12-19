@@ -1,12 +1,15 @@
 """The film frame maker (S-19) with an injected ``which`` and ``run``; one real ffmpeg grab where ffmpeg exists."""
 from __future__ import annotations
 
+import collections
 import contextlib
 import io
 import os
 import shutil
 import subprocess
+import sys
 import threading
+import time
 
 import pytest
 
@@ -124,6 +127,11 @@ def test_new_version_new_frame(tmp_path):
 def test_cache_stays_under_limit(tmp_path, monkeypatch):
     big = b"\xff\xd8\xff" + b"x" * 997 + b"\xff\xd9"         # 1002 bytes
     monkeypatch.setattr(frames, "CACHE_BYTES", 2500)
+    folder = tmp_path / "frames" / "nextcloud"
+    fm = maker(tmp_path, Runner(lambda cmd: done(cmd, big)))
+    assert fm.frame("nextcloud", "old", "v", given()) == big
+    (old,) = folder.iterdir()
+    os.utime(old, (100, 100))                                 # certainly the oldest
     both = threading.Barrier(2)
 
     def answer(cmd):
@@ -138,15 +146,9 @@ def test_cache_stays_under_limit(tmp_path, monkeypatch):
     for t in threads:
         t.join(5)
     assert out == [big, big]
-    folder = tmp_path / "frames" / "nextcloud"
-    first = sorted(folder.iterdir())
-    for i, path in enumerate(first):                          # make their age certain
-        os.utime(path, (100 + i, 100 + i))
-    fm = maker(tmp_path, Runner(lambda cmd: done(cmd, big)))
-    assert fm.frame("nextcloud", "c", "v", given()) == big
     left = sorted(folder.iterdir())
-    assert sum(p.stat().st_size for p in left) <= 2500 and len(left) == 2
-    assert first[0] not in left and first[1] in left          # the oldest went first
+    assert sum(p.stat().st_size for p in left) <= 2500 and len(left) == 2   # 3006 bytes went down to 2004
+    assert old not in left                                    # the oldest went first
 
 
 def test_clear_during_grab_writes_nothing(tmp_path):
@@ -223,7 +225,8 @@ def test_second_attempt_only_without_output(tmp_path):
     # no second attempt after a timeout, a missing decoder or an unreadable input
     answers = {"slow": lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)),
                "hevc": lambda cmd: done(cmd, b"", b"[in#0] Decoder (codec hevc) not found for input stream #0:0", 8),
-               "gone": lambda cmd: done(cmd, b"", b"Server returned 502 Bad Gateway", 8)}
+               "gone": lambda cmd: done(cmd, b"", b"Server returned 502 Bad Gateway", 8),
+               "cut": lambda cmd: done(cmd, b"", b"[http @ 0x1] Stream ends prematurely at 65536, should be 9000000", 8)}
     for key, answer in answers.items():
         run = Runner(answer)
         fm = maker(tmp_path, run)
@@ -280,6 +283,116 @@ def test_source_names_only():
     for bad in ("../x", "", "Next Cloud", "a/b"):
         with pytest.raises(ValueError):
             fm.clear(bad)
+
+
+# ---------------------------------------------------------------- one grab per film, Disconnect, Quit
+def test_one_grab_for_requests_at_once(tmp_path):
+    for out_bytes, expect, calls in ((FRAME, FRAME, 1), (b"", None, 2)):
+        go = threading.Event()
+        run = Runner(lambda cmd: go.wait(5) and done(cmd, out_bytes, b"Invalid data found when processing input"))
+        fm = maker(tmp_path / str(calls), run)
+        out = []
+        first = threading.Thread(target=lambda: out.append(fm.frame("nextcloud", "k", "v", given())))
+        first.start()
+        wait_for(lambda: len(run.calls) == 1)
+        second = threading.Thread(target=lambda: out.append(fm.frame("nextcloud", "k", "v", given())))
+        second.start()
+        second.join(0.3)
+        assert second.is_alive() and len(run.calls) == 1      # it waits for that grab, not for a slot of its own
+        go.set()
+        first.join(5)
+        second.join(5)
+        assert out == [expect, expect] and len(run.calls) == calls   # a failure is shared, too: two attempts, once
+
+
+def test_failure_after_clear_not_remembered(tmp_path):
+    go = threading.Event()
+    answers = [lambda cmd: go.wait(5) and (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30))]
+    run = Runner(lambda cmd: answers.pop(0)(cmd) if answers else done(cmd, FRAME))
+    fm = maker(tmp_path, run)
+    out = []
+    t = threading.Thread(target=lambda: out.append(fm.frame("nextcloud", "k", "v", given())))
+    t.start()
+    wait_for(lambda: len(run.calls) == 1)
+    fm.clear("nextcloud")                                     # Disconnect while ffmpeg runs, then it times out
+    go.set()
+    t.join(5)
+    assert out == [None]
+    assert fm.frame("nextcloud", "k", "v", given()) == FRAME   # signed in again: tried at once
+    assert len(run.calls) == 2
+
+
+def test_clear_forgets_failures(tmp_path):
+    run = Runner(lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)))
+    fm = maker(tmp_path, run)
+    assert fm.frame("nextcloud", "k", "v", given()) is None
+    assert fm.frame("nextcloud", "k", "v", given()) is None and len(run.calls) == 1
+    fm.clear("folders")                                       # another source's frames
+    assert fm.frame("nextcloud", "k", "v", given()) is None and len(run.calls) == 1
+    fm.clear("nextcloud")
+    assert fm.frame("nextcloud", "k", "v", given()) is None and len(run.calls) == 2
+
+
+def test_frames_left_behind_are_reported(tmp_path, monkeypatch):
+    fm = maker(tmp_path)
+    assert fm.frame("nextcloud", "k", "v", given()) == FRAME
+    fm.clear("nextcloud")
+    assert fm.reports == [] and cached(tmp_path) == []
+    assert fm.frame("nextcloud", "k", "v", given()) == FRAME
+    monkeypatch.setattr(frames.shutil, "rmtree", lambda path, ignore_errors=False: None)   # a file held open
+    fm.clear("nextcloud")
+    (err,) = fm.reports
+    assert err.code == "frames_not_cleared" and str(tmp_path / "frames" / "nextcloud") in err.hint
+    assert err.source is None and err.item is None
+
+
+def test_close_refuses_and_wakes(tmp_path):
+    go = threading.Event()
+    run = Runner(lambda cmd: go.wait(5) and done(cmd, FRAME))
+    fm = maker(tmp_path, run)
+    out = collections.defaultdict(list)
+
+    def ask(k):
+        out[k].append(fm.frame("nextcloud", k, "v", given()))
+    busy = [threading.Thread(target=ask, args=(k,)) for k in ("a", "b")]
+    for t in busy:
+        t.start()
+    wait_for(lambda: len(run.calls) == 2)                     # both slots taken
+    queued = threading.Thread(target=ask, args=("c",))        # waits for a slot
+    same = threading.Thread(target=ask, args=("a",))          # waits for a's grab
+    queued.start()
+    same.start()
+    same.join(0.2)
+    fm.close()                                                # Quit
+    same.join(5)
+    assert not same.is_alive()                                # woken at once, before a's ffmpeg ends
+    go.set()
+    for t in busy + [queued]:
+        t.join(5)
+    assert len(run.calls) == 2                                # c never ran
+    assert out == {"a": [None, None], "b": [None], "c": [None]} and cached(tmp_path) == []
+    assert fm.frame("nextcloud", "d", "v", given()) is None and len(run.calls) == 2
+
+
+def test_own_ffmpeg_runs_and_close_stops_it(tmp_path):
+    fm = FrameMaker(str(tmp_path), lambda e: None, which=lambda name: FF)   # no run given: it starts its own
+    kw = {"stdin": subprocess.DEVNULL, "capture_output": True}
+    got = fm._run_tracked([sys.executable, "-c", "import sys; sys.stdout.write('out'); sys.stderr.write('err')"],
+                          timeout=30, **kw)
+    assert (got.returncode, got.stdout, got.stderr) == (0, b"out", b"err")
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    with pytest.raises(subprocess.TimeoutExpired):
+        fm._run_tracked(sleeper, timeout=0.5, **kw)
+    assert not fm._procs
+    ended = []
+    t = threading.Thread(target=lambda: ended.append(fm._run_tracked(sleeper, timeout=30, **kw)))
+    t.start()
+    wait_for(lambda: fm._procs)
+    started = time.monotonic()
+    fm.close()                                                # Quit while ffmpeg runs
+    t.join(10)
+    assert not t.is_alive() and time.monotonic() - started < 10
+    assert ended[0].returncode != 0 and not fm._procs
 
 
 # ---------------------------------------------------------------- real ffmpeg

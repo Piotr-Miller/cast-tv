@@ -119,6 +119,9 @@ def proxy(handler, item, body=True):
             return
 
         written = 0                        # what reached the client: a frame grab's cost (S-19, row 1.5)
+        # the length the client was promised: an upstream that ends before it
+        # must not leave the client waiting on a kept-alive connection
+        promised = to_send if to_send is not None else (total if not trim else None)
         try:
             if trim:                       # skip to the requested offset
                 left = start
@@ -138,5 +141,8 @@ def proxy(handler, item, body=True):
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             handler.close_connection = True
         finally:
+            if promised is not None and written < promised and not handler.close_connection:
+                handler.close_connection = True    # the client sees the end, not a stall
+                handler.dbg(item, "upstream ended early: %d of %d bytes; closing" % (written, promised))
             handler.dbg(item, "%s %s  Range=%s -> wrote %d bytes" % (
                 handler.command, handler.path, wanted or "-", written))

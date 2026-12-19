@@ -91,7 +91,10 @@ class _StubHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(chunk)))
         self.end_headers()
         if body:
-            self.wfile.write(chunk)
+            cut = spec.get("cut")
+            self.wfile.write(chunk if cut is None else chunk[:cut])
+            if cut is not None:                # broke off: fewer bytes than promised, then the end
+                self.close_connection = True
 
 
 class StubUpstream(socketserver.ThreadingTCPServer):
@@ -101,13 +104,16 @@ class StubUpstream(socketserver.ThreadingTCPServer):
 
 @pytest.fixture
 def upstream():
-    """``upstream(body, honour_range=True, ctype=..., statuses={path: code})`` -> stub server."""
+    """``upstream(body, honour_range=True, ctype=..., statuses={path: code}, cut=n)`` -> stub server.
+
+    ``cut`` sends only the first ``n`` bytes of an answer, then closes: an upstream that broke off.
+    """
     servers = []
 
-    def make(body=b"", honour_range=True, ctype="video/mp4", statuses=None):
+    def make(body=b"", honour_range=True, ctype="video/mp4", statuses=None, cut=None):
         srv = StubUpstream(("127.0.0.1", 0), _StubHandler)
         srv.spec = {"body": body, "honour_range": honour_range, "ctype": ctype,
-                    "statuses": statuses or {}}
+                    "statuses": statuses or {}, "cut": cut}
         srv.requests = []
         srv.base = "http://127.0.0.1:%d" % srv.server_address[1]
         threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},

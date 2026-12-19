@@ -6,6 +6,7 @@ preview endpoint. The fixture XML is in the shapes the spike recorded
 (``context/changes/s17-nextcloud/research.md``).
 """
 import base64
+import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import http.server
 import json
@@ -1494,3 +1495,46 @@ def test_relay_logs_bytes_written(app, fake, capfd):
     use_frames(app, run=_reading_ffmpeg(app, [], first=100))
     status, _, _, _ = request(app.base_url, "GET", thumb)
     assert status == 200 and "wrote" not in capfd.readouterr().err
+
+
+def test_later_page_gets_the_new_url(app, fake):
+    """S-19 review F7: a film on a later page gets its &r= URL once its failure expired, from the kept snapshot too."""
+    from castlib import frames
+    from castlib.sources.nextcloud import PAGE_SIZE
+    from tests.conftest import use_frames
+    from tests.test_frames import Clock, Runner
+    clock = Clock()
+    answers = [lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30))]
+    run = Runner(lambda cmd: answers.pop(0)(cmd) if answers else subprocess.CompletedProcess(cmd, 0, FRAME, b""))
+    use_frames(app, run=run, clock=clock)
+    photos = [("Big/p%03d.jpg" % i, "file", str(1000 + i), "image/jpeg", None, True) for i in range(PAGE_SIZE)]
+    fake.folders["Big"] = multistatus([("Big", "dir", "1", None, None, False)] + photos
+                                      + [("Big/zz.MOV", "file", "999", "video/quicktime", None, False)])
+    _signed_in_app(app, fake)
+    from tests.test_api import _json
+
+    def page_two():
+        status, _, d = _json(app.base_url, "GET", "/api/sources/nextcloud/list?path=Big&page=%d" % PAGE_SIZE)
+        assert status == 200, d
+        (film,) = d["items"]
+        return film["thumb"]
+    assert _listed(app, "Big") and "999" not in _listed(app, "Big")
+    first = page_two()
+    assert first == "/api/sources/nextcloud/thumb/999?v=e999"
+    status, _, _, _ = request(app.base_url, "GET", first)
+    assert status == 404 and len(run.calls) == 1              # timed out
+    clock.now += frames.RETRY_AFTER + 1
+    again = page_two()                                        # Load more, the folder's snapshot kept
+    assert again == first + "&r=1"
+    status, _, body, _ = request(app.base_url, "GET", again)
+    assert status == 200 and body == FRAME
+
+
+def test_quit_stops_frames(app, fake):
+    """S-19 review F6: Quit closes the frame maker before the server; no grab starts after it."""
+    from tests.conftest import use_frames
+    from tests.test_frames import Runner
+    run = Runner()
+    maker = use_frames(app, run=run)
+    app.close()
+    assert maker.frame("nextcloud", "k", "v", lambda: contextlib.nullcontext("x")) is None and run.calls == []

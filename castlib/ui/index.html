@@ -209,7 +209,7 @@
         <div class="tile" :class="{on: isSelected(it)}">
           <div class="card">
             <div class="thumb" :style="'--hue:' + hueOf(it.name)" @click="toggle(it)" role="button" tabindex="0" @keydown.enter="toggle(it)">
-              <template x-if="it.thumb"><img :src="it.thumb" :alt="it.name" loading="lazy" @error="thumbFailed(it.thumb)" x-show="!thumbHidden(it.thumb)"></template>
+              <template x-if="it.thumb"><img :src="it.thumb" :alt="it.name" loading="lazy" @error="thumbFailed($el, it.thumb)" x-effect="thumbRetry($el, it.thumb)"></template>
               <span class="kind" x-text="it.kind"></span>
               <button class="tick" @click.stop="toggle(it)" :title="isSelected(it) ? 'Remove from the show' : 'Add to the show'">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
@@ -462,7 +462,7 @@
           <div class="tile" :class="{on: isSelected(it)}">
             <div class="card">
               <div class="thumb" :style="'--hue:' + hueOf(it.name)" @click="toggle(it)" role="button" tabindex="0" @keydown.enter="toggle(it)">
-                <template x-if="it.thumb"><img :src="it.thumb" :alt="it.name" loading="lazy" @error="thumbFailed(it.thumb)" x-show="!thumbHidden(it.thumb)"></template>
+                <template x-if="it.thumb"><img :src="it.thumb" :alt="it.name" loading="lazy" @error="thumbFailed($el, it.thumb)" x-effect="thumbRetry($el, it.thumb)"></template>
                 <span class="kind" x-text="it.kind"></span>
                 <button class="tick" @click.stop="toggle(it)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></button>
                 <button class="play" @click.stop="castNow(it)" :disabled="busy.cast" :title="it.variants ? 'Choose a variant' : 'Cast now'"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"></path></svg></button>
