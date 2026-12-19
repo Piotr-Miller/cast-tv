@@ -1,4 +1,4 @@
-# Next steps (2026-12-12, S-18 Folders waits for the Windows row 2.7; S-19 planned)
+# Next steps (2026-12-19, S-18 Folders accepted, PR #124 waits for the merge; S-19 planned)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -7,8 +7,9 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 
 - **S-18 Folders** (`context/changes/s18-local-folder/`) is built in three phases on branch
   `s18-local-folder`, PR #124, CI green on Ubuntu and Windows. The impl review's F1-F7 are fixed.
-- **S-18 manual rows done** (Fedora, TV and phone, `research.md`): 1.3, 2.4, 2.5, 2.6, 3.2
-  (3.2 re-confirmed after a whitespace-only README re-wrap). **Open:** 2.7 on Windows 11.
+- **S-18 manual rows done** (`research.md`): 1.3, 2.4, 2.5, 2.6, 3.2 on Fedora, TV and phone
+  (3.2 re-confirmed after a whitespace-only README re-wrap); 2.7 on Windows 11 (2026-12-19).
+  Every manual row is ticked.
 - **S-19 film thumbnails** (`context/changes/s19-film-thumbnails/`, branch
   `s19-film-thumbnails`, pushed, no PR, `9ef1f23`): research, plan and brief; Codex plan review
   in four rounds, F1-F15 fixed, verdict SOUND. Owner's decisions: the system's ffmpeg (no
@@ -24,16 +25,21 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 
 ## Next
 
-- [ ] 1. On Windows 11, in `C:\Source\cast-tv`: `git fetch --prune; git switch s18-local-folder;
-   git pull`, then `.venv\Scripts\pip install -e ".[test,window]"`.
-- [ ] 2. Close the installed cast-tv 0.7.0 if it runs, then start the branch window:
-   `.venv\Scripts\python -m castlib`.
-- [ ] 3. Row 2.7: in the window's Folders tab, press **Choose folder…**; the Windows folder
+- [x] 1. On Windows 11, in `C:\Source\cast-tv`: `git fetch --prune; git switch s18-local-folder;
+   git pull`, then `.venv\Scripts\pip install -e ".[test,window]"`. **Done 2026-12-19** (by Claude).
+- [x] 2. Close the installed cast-tv 0.7.0 if it runs, then start the branch window:
+   `.venv\Scripts\python -m castlib`. **Done 2026-12-19** (0.7.0 was not running; Claude started
+   the window, which found the TV `83" OLED (192.168.50.142)`).
+- [x] 3. Row 2.7: in the window's Folders tab, press **Choose folder…**; the Windows folder
    dialog opens; pick a folder with a film; its tile appears; open it, tick the film, press
    **Cast**; the film plays on the TV. Tell Claude what was seen; Claude records it in
    `research.md`, ticks 2.7 and pushes to PR #124.
-- [ ] 4. For S-19 (S-19 research, Open Question 6): in a PowerShell window run `where.exe ffmpeg`;
+   **Done 2026-12-19** (the owner: "1 do 4 ok"; recorded in `research.md`, row 2.7 ticked in
+   `plan.md`, pushed to PR #124).
+- [x] 4. For S-19 (S-19 research, Open Question 6): in a PowerShell window run `where.exe ffmpeg`;
    it should print that it finds no files. Tell Claude what it printed; nothing is installed yet.
+   **Done 2026-12-19** (run by Claude on the Windows 11 laptop: `INFO: Could not find files for
+   the given pattern(s).`; to go into the S-19 research at step 7).
 - [ ] 5. The owner merges PR #124 with **Rebase and merge**.
 - [ ] 6. After 5: Claude writes the S-18 plan's SHAs again from `main` and archives the change.
 - [ ] 7. After 6: Claude rebases `s19-film-thumbnails` onto the new `main` and starts
