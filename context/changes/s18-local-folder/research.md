@@ -437,3 +437,19 @@ For the plan:
 - `b8d7ef6` re-wrapped the Five tabs bullet in `README.md`; the text with whitespace collapsed
   is identical to the one accepted at `1f9ab2a`. The owner confirmed the README Folders section
   and FR-016 again ("potwierdzam 3.2").
+
+### Row 2.7 — 2026-12-19, Windows 11 Pro (10.0.26300) laptop (Wi-Fi 192.168.50.213), TV 83" OLED (192.168.50.142), commit 3f42c86
+
+- Material: the branch window (`.venv\Scripts\python -m castlib`, port 8895, started by Claude;
+  the installed 0.7.0 was not running), the owner's own config; two folders added from the
+  Folders tab, `Downloads` and a `video` folder in the owner's Nextcloud; the 30-second sample
+  film `file_example_MP4_1280_10MG.mp4`.
+- The owner reported all four steps worked ("1 do 4 ok", i.e. steps 1 to 4 OK): Choose folder…
+  opened the Windows folder dialog; the chosen folder appeared as a tile; it opened and the film
+  could be ticked; Cast played the film on the TV.
+- Read from `/api/status` on this computer afterwards: `cast.source = "folders"`,
+  `name = "file_example_MP4_1280_10MG"`, `kind = "video"`, `mime = "video/mp4"`,
+  `converted = false`, `size = 9840497`, `position = "0:00:28.137"` of `duration = "0:00:30"`,
+  `state = "stopped"`, `tv_state = "STOPPED"`; the TV fetched 6 requests. The TV's own
+  `GetPositionInfo` named a `/m/…` media URL on `192.168.50.213:8895` and `TrackDuration 0:00:30`,
+  so the film ran to its end on the TV.
