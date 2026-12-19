@@ -5,9 +5,9 @@
 - **Scope**: full
 - **Session**: fresh
 - **Base**: 8f30a91f7de3a2713c11fc7a4b9ef31fe61aa1e4 (merge-base with origin/main)
-- **Head**: ead4e89d96fd38504fdba73983263b3215342a9b
+- **Head**: 7148e6024b72d97557ce12e7ec06dda43c292245
 - **Worktree**: excluded (clean at review start)
-- **Checks ran at**: ead4e89d96fd38504fdba73983263b3215342a9b
+- **Checks ran at**: 7148e6024b72d97557ce12e7ec06dda43c292245
 - **Manual acceptance**: 1 of 1 in scope confirmed (1.3). Out of scope and pending: 2.4–2.7 and 3.2.
 - **Date**: 2026-12-12
 - **Verdict**: REJECTED
@@ -109,7 +109,7 @@
 - **Bookkeeping in diff**: `context/changes/s18-local-folder/change.md`, `plan-brief.md`, `plan.md`, `research.md`, `reviews/plan-review.md` within the same change folder.
 - **Automated 1.1**: `.venv/bin/python -m pyflakes castlib tests` exited 0 with no diagnostics.
 - **Automated 1.2**: `.venv/bin/python -m pytest` exited 0. Output: `790 passed, 6 skipped in 60.21s`.
-- **Manual 1.3**: The acceptance script reports `current` at `f8bcc0715c78d20dd026ef44b663af8eee7e19dc`. The Fedora observation in `research.md:340` covers the intended LAN refusals and redaction during a failed photo cast. A playing cast from the phone remains for row 2.6.
+- **Manual 1.3**: The acceptance script reports `current` at `5ac65554bbc2a1508dceac033da155b992febbb8`. The Fedora observation in `research.md:340` covers the intended LAN refusals and redaction during a failed photo cast. A playing cast from the phone remains for row 2.6.
 - **Lessons**: Two of six entries directly informed this phase's review: check the repository and PR state up front, and require an observation for a checked manual row.
 - **Authorized implementation choices**: Mocked client classification and photo read error, central JSON redaction, `folder_unreadable`, Windows hidden attributes and JPEG quality 85. The existing API shape test was updated to include the new source.
 - **Mutation check**: Skipped. The changed API and path behavior touch LAN and Windows path risks in the test plan. The project has no configured mutation tool.

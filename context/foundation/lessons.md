@@ -47,7 +47,7 @@
 
 ## Look for a path in JSON text in its JSON form
 
-- **Context**: tests that check whether a filesystem path appears in, or is kept out of, a JSON answer (`json.dumps(...)` of `/api/status`, `/api/errors`, `/api/cast`), run on `windows-latest` as well as Linux. Seen twice on 2026-12-12: `tests/test_folders.py` (PR #124, fixed in `39d563d`) and `tests/test_api.py` `test_cast_and_stop_over_api` (PR #125).
+- **Context**: tests that check whether a filesystem path appears in, or is kept out of, a JSON answer (`json.dumps(...)` of `/api/status`, `/api/errors`, `/api/cast`), run on `windows-latest` as well as Linux. Seen twice on 2026-12-12: `tests/test_folders.py` (PR #124, fixed in `ecd72ca`) and `tests/test_api.py` `test_cast_and_stop_over_api` (PR #125).
 - **Problem**: `json.dumps` doubles a Windows path's backslashes, so the raw `str(path)` never occurs in the JSON text. `str(path) in json.dumps(...)` failed on `windows-latest` (PR #124's first CI run), and every `str(path) not in json.dumps(...)` leak check passed there without checking anything; in `test_api.py` that had been so since the test was written.
 - **Rule**: when a test looks for a path in JSON text, compare the path's JSON form, `json.dumps(str(path))[1:-1]`, or compare the decoded field instead of the text. A raw `str(path)` against `json.dumps(...)` is a finding.
 - **Applies to**: implement, impl-review
