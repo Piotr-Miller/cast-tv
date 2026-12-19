@@ -84,6 +84,7 @@ const app = new Proxy(castTv(), {
 app.$nextTick = cb => script.manualRender ? ticks.push(cb) : Promise.resolve().then(cb);
 app.$watch = (key, cb) => watchers.set(key, [...(watchers.get(key) || []), cb]);
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const argsOf = step => (step.args || []).map(a => (a && typeof a === 'object' && typeof a.$ === 'string') ? app[a.$] : a);   // {"$": "probe"}: app.probe, put there by "set"
 const quiet = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 5)); };
 let backgroundError;
 
@@ -105,10 +106,10 @@ let backgroundError;
       for (const cb of queue.splice(0)) cb();       // callbacks queued by this frame belong to the next frame
       await settle();
     }
-    else if (step.call) { await app[step.call](...(step.args || [])); await settle(); }
+    else if (step.call) { await app[step.call](...argsOf(step)); await settle(); }
     else if (step.read) {
       const v = app[step.read];
-      reads.push(typeof v === 'function' ? v.apply(app, step.args || []) : v);
+      reads.push(typeof v === 'function' ? v.apply(app, argsOf(step)) : v);
     } else throw new Error('unknown step: ' + JSON.stringify(step));
   }
   await settle();

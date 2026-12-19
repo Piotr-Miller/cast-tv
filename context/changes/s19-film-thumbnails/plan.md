@@ -263,7 +263,10 @@ grab slot is held; "Remove all folders" clears the Folders frames.
 **Contract**: the frame key is the normalised real path (hashed into the filename, never stored
 in clear); `open_input` raises when `_checked` refuses (removed root, swapped file);
 `list()` calls `frames.note_film_listed()` when its page holds a film; `disconnect()` calls
-`frames.clear("folders")`; photos are unchanged.
+`frames.clear("folders")`; photos are unchanged. Each page's film tiles are made when the page is
+returned, not once in the folder snapshot, with `&r=<n>` from
+`frames.retry_round("folders", key, version)` when it is above 0, as Nextcloud does (owner
+decision 2026-12-20, phase 1 review F7; `follow-ups/review-fixes.md`).
 
 #### 2. Tests
 
@@ -384,10 +387,10 @@ None: a new cache folder, created on first use.
 
 #### Automated
 
-- [x] 1.1 pyflakes is clean
-- [x] 1.2 The full test suite passes
-- [x] 1.3 The frame tests pass
-- [x] 1.4 app.js parses
+- [x] 1.1 pyflakes is clean — 1e72289
+- [x] 1.2 The full test suite passes — 1e72289
+- [x] 1.3 The frame tests pass — 1e72289
+- [x] 1.4 app.js parses — 1e72289
 
 #### Manual
 

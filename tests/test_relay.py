@@ -1,3 +1,8 @@
+import http.client
+import time
+
+import pytest
+
 from castlib.items import MediaItem, Upstream
 from tests.conftest import request
 
@@ -104,3 +109,18 @@ def test_cookie_opener_is_used_for_upstream(server, upstream, tmp_path):
     assert status == 200
     assert body == BODY
     assert "session=abc123" in up.requests[0]["headers"].get("Cookie", "")
+
+
+
+@pytest.mark.parametrize("rng, honour", [(None, True), ("bytes=0-", True), ("bytes=600-", False)])
+def test_upstream_that_breaks_off_ends_the_response(server, upstream, rng, honour):
+    """S-19 review F3: fewer bytes than promised close the connection; the client (ffmpeg, the TV) is not left waiting."""
+    srv, base = server
+    up = upstream(BODY, honour_range=honour, cut=100)
+    item = _relayed(srv, lambda: Upstream(up.base + "/clip"))
+    started = time.monotonic()
+    with pytest.raises(http.client.IncompleteRead):
+        request(base, "GET", "/m/%s/%s" % (srv.media_token, item.id), {"Range": rng} if rng else {})
+    assert time.monotonic() - started < 3                  # the request helper itself waits 5 s
+    status, _, body, _ = request(base, "GET", "/m/%s/%s" % (srv.media_token, item.id), {"Range": "bytes=0-49"})
+    assert status == 206 and body == BODY[:50]             # a whole answer keeps working

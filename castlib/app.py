@@ -452,6 +452,7 @@ class App:
             return
         self._closed.set()
         steps = [self._cancel_tasks,
+                 lambda: self.frames.close(),            # film frames: no new ffmpeg, the running ones stopped
                  lambda: self._executor.shutdown(wait=False, cancel_futures=True),
                  self.stay_awake.close]
         steps.extend(close for src in self.sources.values() if (close := getattr(src, "close", None)) is not None)
