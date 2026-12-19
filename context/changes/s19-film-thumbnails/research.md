@@ -206,7 +206,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 ## Related Research
 
 - `context/archive/2026-11-24-s17-nextcloud/research.md` - Nextcloud previews and the film relay.
-- `s18-local-folder:context/changes/s18-local-folder/research.md` - the Folders source and its
+- `context/archive/2026-12-11-s18-local-folder/research.md` - the Folders source and its
   thumbnails.
 
 ## Open Questions
@@ -225,4 +225,8 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
    processes at a time, or in the background after a listing.
 6. **Windows**: confirm on the next Windows visit that `where ffmpeg` finds nothing on a clean
    profile, and that the winget Gyan build decodes the OM HEVC MOV.
+   - 2026-12-19, the owner's Windows 11 Pro laptop (the owner's own profile, not a clean one):
+     `where.exe ffmpeg` printed `INFO: Could not find files for the given pattern(s).`, so no
+     ffmpeg is on the path. The winget build's decode of the OM HEVC MOV is still open; plan row
+     2.4 covers it.
 7. **Roadmap fix**: the S-19 block says the OM MOV index is at the end; it is at the start.
