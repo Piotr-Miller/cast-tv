@@ -3,7 +3,7 @@ project: cast-tv
 version: 1
 status: active
 created: 2026-09-19
-updated: 2026-12-08
+updated: 2026-12-19
 prd_version: 1
 main_goal: personal-use-then-share
 top_blocker: time
@@ -50,7 +50,7 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-15 | s15-share-link-album | cast an album from a share link | S-09 | FR-012 | parked (2026-10-15): the picker covers the owner's own albums |
 | S-16 | s16-faster-start | start the release file faster (and smaller, if it can be), especially on Linux | S-12 | NFR platforms | done |
 | S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
-| S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | in-progress |
+| S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | done |
 | S-19 | (not opened) | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | proposed |
 
 ## Streams
@@ -264,7 +264,7 @@ plan. The ideas under each are starting points, not findings.
 - **Phase:** phase:post-mvp
 - **Change:** `context/changes/s18-local-folder/`
 - **Change ID:** s18-local-folder
-- **Status:** in-progress
+- **Status:** done
 - **Prerequisites:** S-17 (the Nextcloud tab is the pattern); **PRD:** FR-016.
 - **Owner's decisions:** only folders the owner adds, browsable only from the window or
   `localhost`, never from the phone (2026-11-24); films and photos, added by the system dialog or
@@ -330,3 +330,4 @@ None open. (Archiving `cloud-source-ui` was answered on 2026-09-20, #32.)
 - **S-12: run cast-tv as a desktop window on Windows and Linux, not only a browser tab** — Archived 2026-11-18 → `context/archive/2026-10-15-s12-desktop-window/`. Lesson: —.
 - **S-16: start the release file faster (and smaller, if it can be), especially on Linux** — Archived 2026-11-22 → `context/archive/2026-11-18-s16-faster-start/`. The release is a Nuitka onefile cached per build: warm start 0.706 (Fedora) and 0.734 (Windows) of PyInstaller's. Lesson: —.
 - **S-17: browse a Nextcloud server and cast its photos and videos; disconnect any tab** — Archived 2026-12-08 → `context/archive/2026-11-24-s17-nextcloud/`. Lesson: —.
+- **S-18: cast films and photos from folders on disk the owner added, from this computer only** — Archived 2026-12-19 → `context/archive/2026-12-11-s18-local-folder/`. Lesson: —.
