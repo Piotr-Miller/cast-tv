@@ -1,7 +1,8 @@
 """Where cast-tv keeps its small files, and how it writes them safely.
 
 ``config_dir()`` holds tokens and settings, ``cache_dir()`` metadata such as the
-GoPro listing, never media bytes. Converted photos live in a per-process
+GoPro listing and the film tiles' frames (``castlib.frames``), never a film or a
+photo itself. Converted photos live in a per-process
 temporary directory that disappears with the process. ``platformdirs`` places
 them: ``~/.config/cast-tv`` and ``~/.cache/cast-tv`` on Linux (the paths used
 before it arrived, so nothing moves), ``%APPDATA%\\cast-tv`` and

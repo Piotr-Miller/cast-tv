@@ -12,6 +12,10 @@ A folder id is its path relative to that root; a file id is its ``oc:fileid``.
 Every URL that carries the password is built here from the canonical base
 plus an encoded path, never taken from the server. The server's XML is read
 through ``defusedxml`` with DTDs, entities and external references refused.
+
+A film the server has no preview for gets a frame cast-tv makes itself
+(``castlib.frames``, S-19): ffmpeg reads it through cast-tv's own loopback
+media URL (``media_url_for``, wired by the app), never with the app password.
 """
 from __future__ import annotations
 
@@ -141,6 +145,8 @@ class NextcloudSource:
     """
 
     name = NAME
+    frames = None                                # the app's FrameMaker: film tiles get a frame cast-tv makes
+    media_url_for = None                         # the app's: registers an item, yields its loopback media URL
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -395,6 +401,8 @@ class NextcloudSource:
                 self._last_server = record["server"]
         if stop is not None:
             stop.set()
+        if self.frames is not None:
+            self.frames.clear(NAME)
         problem = None
         if record is not None:
             try:
@@ -452,10 +460,18 @@ class NextcloudSource:
     def _kind(rec: dict) -> str | None:
         return kind_from_facets(NAME, {"getcontenttype": rec["mime"]})
 
-    def _entry(self, rec: dict, kind: str) -> Entry:
+    def _entry(self, rec: dict, kind: str, record: dict) -> Entry:
+        thumb = None
+        if rec["preview"]:
+            thumb = "/api/sources/nextcloud/thumb/%s" % rec["id"]
+        elif kind == "video" and self.frames is not None and self.frames.available():
+            version = _version(rec)              # in the URL: an edited film's frame is fetched again
+            thumb = "/api/sources/nextcloud/thumb/%s?v=%s" % (rec["id"], urllib.parse.quote(version, safe=""))
+            rounds = self.frames.retry_round(NAME, _frame_key(record, rec["id"]), version)
+            if rounds:                           # a grab that timed out may be tried again: a new URL
+                thumb += "&r=%d" % rounds
         return Entry(source=NAME, id=rec["id"], name=rec["name"], kind=kind, date=tile_date(rec["modified"]),
-                     size=rec["size"], mime=rec["mime"],
-                     thumb="/api/sources/nextcloud/thumb/%s" % rec["id"] if rec["preview"] else None)
+                     size=rec["size"], mime=rec["mime"], thumb=thumb)
 
     def _remember(self, rec: dict) -> None:
         self._files[rec["id"]] = rec             # caller holds _lock
@@ -463,7 +479,7 @@ class NextcloudSource:
         while len(self._files) > CACHE_ITEMS:
             self._files.popitem(last=False)
 
-    def _snapshot(self, rel: str) -> tuple[list[Folder], list[Entry]]:
+    def _snapshot(self, rel: str) -> tuple[list[Folder], list[Entry], dict]:
         record, base, gen = self._credential()
         data = self._dav("PROPFIND", self._url(record, base, rel, folder=True), {"Depth": "1"},
                          PROPFIND, record, gen)
@@ -490,18 +506,19 @@ class NextcloudSource:
                 note_hidden_kind(NAME, rec["mime"] or "no type")
                 continue
             records.append(rec)
-            files.append(self._entry(rec, kind))
+            files.append(self._entry(rec, kind, record))
         folders.sort(key=lambda f: f.name.casefold())
         files.sort(key=lambda e: e.name.casefold())
+        snap = (folders, files, {rec["id"]: rec for rec in records})
         with self._lock:
             self._check_generation(gen)
             for rec in records:
                 self._remember(rec)
-            self._snapshots[rel] = (folders, files, {rec["id"]: rec for rec in records})
+            self._snapshots[rel] = snap
             self._snapshots.move_to_end(rel)
             while len(self._snapshots) > SNAPSHOTS:
                 self._snapshots.popitem(last=False)
-        return folders, files
+        return snap
 
     def list(self, path=None, page=None) -> Listing:
         rel = check_path(path)
@@ -516,9 +533,11 @@ class NextcloudSource:
             with self._lock:
                 self._check_generation(gen)
                 snap = self._snapshots.get(rel)
-        folders, files = snap[:2] if snap is not None else self._snapshot(rel)
+        folders, files, by_id = snap if snap is not None else self._snapshot(rel)
         chunk = files[offset:offset + PAGE_SIZE]
         end = offset + PAGE_SIZE
+        if self.frames is not None and any(e.kind == "video" and not by_id[e.id]["preview"] for e in chunk):
+            self.frames.note_film_listed()       # without ffmpeg, Diagnostics says once how to get it
         with self._lock:
             self._check_generation(gen)
             return Listing(items=list(chunk), folders=list(folders) if offset == 0 else [],
@@ -586,20 +605,43 @@ class NextcloudSource:
         if kind is None:
             raise NotMedia("unknown_item", "That item is not a photo or video on this Nextcloud.",
                            source=NAME, item=source_id)
-        source = self
-        rel = rec["path"]
-
-        def fresh() -> Upstream:
-            record, base, _ = source._credential()
-            with source._lock:
-                source._check_generation(gen)
-                return Upstream(source._url(record, base, rel),
-                                {"Authorization": loginflow.basic(record["login"], record["password"])})
-
         return MediaItem(kind=kind, title=rec["name"], mime=rec["mime"], source=NAME, source_id=source_id,
-                         version=rec["etag"] or "%s:%s" % (rec["modified"] or "", rec["size"] or ""),
-                         resolve=fresh, size=rec["size"],
+                         version=_version(rec), resolve=self._fresh(rec["path"], gen), size=rec["size"],
                          download=kind == "video")   # a film is fetched whole first: relayed over Wi-Fi it stalled
+
+    def _fresh(self, rel: str, gen: int):
+        """The resolver of a file: its WebDAV URL with the app password, for this account only."""
+        def fresh() -> Upstream:
+            record, base, _ = self._credential()
+            with self._lock:
+                self._check_generation(gen)
+                return Upstream(self._url(record, base, rel),
+                                {"Authorization": loginflow.basic(record["login"], record["password"])})
+        return fresh
+
+    def thumb_bytes(self, source_id: str) -> tuple[bytes, str] | None:
+        """A frame cast-tv makes of a film the server has no preview for; ``None`` otherwise.
+
+        ``None`` for a photo or a film with a server preview (the thumb route then
+        asks ``thumb()``), and for a film ffmpeg gave no frame of. ffmpeg reads the
+        film through a media item registered for the grab only, at cast-tv's own
+        loopback address, removed afterwards.
+        """
+        if not isinstance(source_id, str) or not ID_RE.fullmatch(source_id):
+            return None
+        frames, media_url_for = self.frames, self.media_url_for
+        if frames is None or media_url_for is None:
+            return None
+        record, _, gen = self._credential()
+        rec = self._file(source_id)
+        with self._lock:
+            self._check_generation(gen)
+        if rec is None or rec["preview"] or self._kind(rec) != "video":
+            return None
+        item = MediaItem(kind="video", title=rec["name"], mime=rec["mime"], source=NAME, source_id=source_id,
+                         version=_version(rec), resolve=self._fresh(rec["path"], gen), size=rec["size"])
+        data = frames.frame(NAME, _frame_key(record, source_id), _version(rec), lambda: media_url_for(item))
+        return (data, "image/jpeg") if data is not None else None
 
     def thumb(self, source_id: str) -> Upstream | None:
         """The server's preview of a photo (HEIC included) when ``nc:has-preview`` says it has one."""
@@ -613,3 +655,13 @@ class NextcloudSource:
                 return None
             return Upstream(base.url + PREVIEW % source_id,
                             {"Authorization": loginflow.basic(record["login"], record["password"])})
+
+
+def _version(rec: dict) -> str:
+    """A file's version: the etag, else its last-modified date and size."""
+    return rec["etag"] or "%s:%s" % (rec["modified"] or "", rec["size"] or "")
+
+
+def _frame_key(record: dict, file_id: str) -> str:
+    """A film's identity for its frame: the server, the login and the file id, so accounts never share one."""
+    return "\n".join((record["server"], record["login"], file_id))

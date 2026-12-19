@@ -335,16 +335,16 @@ def raster_type(data: bytes) -> str | None:
 
 
 def _thumb(handler, src, source_id: str) -> None:
-    """Fetch the thumbnail through the source's fresh ``Upstream`` and hand the bytes over."""
-    if hasattr(src, "thumb_bytes"):          # a source on this disk makes the image itself (Folders)
-        made = src.thumb_bytes(source_id)
-        sniffed = raster_type(made[0]) if made else None
+    """The image a source makes itself (``thumb_bytes``), else the one its fresh ``Upstream`` gives."""
+    made = src.thumb_bytes(source_id) if hasattr(src, "thumb_bytes") else None   # Folders, film frames
+    if made is not None:
+        sniffed = raster_type(made[0])
         if sniffed is None:
             handler._json_error(404, "not_found", "No thumbnail.")
             return
         _send_image(handler, made[0], sniffed)
         return
-    up = src.thumb(source_id)
+    up = src.thumb(source_id)                # a Nextcloud photo keeps the server's preview
     if up is None:
         handler._json_error(404, "not_found", "No thumbnail.")
         return
