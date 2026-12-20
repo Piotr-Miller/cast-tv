@@ -18,3 +18,5 @@ Owner 2026-12-12: ffmpeg comes from the system (option a in research.md, Open Qu
 2026-12-20: owner decision — Folders page tiles are made per page with `&r=`, as Nextcloud's after review F7; plan.md Phase 2, Folders source Contract.
 
 2026-12-20: phase 1 re-review 2 triaged by the owner on the Lead's recommendations: F9–F15 fixed; plan.md Phase 1 contracts updated (owner decisions), Phase 2 gets the generation handoff (F10).
+
+2026-12-20: phase 1 re-review 3 triaged by the owner: F16–F20 fixed, no further round for phase 1 (the phase 2 review and the full review after phase 3 cover these fixes).

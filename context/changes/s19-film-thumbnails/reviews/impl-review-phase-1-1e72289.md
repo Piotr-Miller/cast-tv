@@ -255,3 +255,86 @@
 | 1.4 | `node --check castlib/ui/app.js` | Exit 0, no output |
 
 The acceptance script exited 0. Fedora rows 1.5 and 1.6 are pending. A focused relay, Nextcloud and UI run exited 0 with six selected cases passing. The headless Chrome probe exercised the actual tile markup, bundled Alpine, and stylesheet, and did not verify the native desktop WebView.
+
+## Re-review 3 (2026-12-20)
+
+- **Scope**: Phase 1 (phases 1–3)
+- **Session**: fresh
+- **Base**: 086c22d70d08c7d19c21dd74e6fcf47750b048c3 (previous round)
+- **Head**: ac41e2825a23173f0dda44cb74871169b6a01bf1
+- **Worktree**: excluded (clean at review start)
+- **Checks ran at**: ac41e2825a23173f0dda44cb74871169b6a01bf1
+- **Manual acceptance**: 0 of 2 confirmed — pending: 1.5, 1.6
+- **Verdict**: NEEDS ATTENTION
+- **Findings**: 0 critical, 2 warnings, 3 observations
+- **Closes**: F9, F12, F15
+- **Notes**: Bookkeeping in diff includes `change.md`, `plan.md`, `follow-ups/review-fixes.md`, and this report. Both tile templates computed `display: none` after an image error and `display: block` after a URL change in headless Chrome with the bundled Alpine and stylesheet. The denied directory lookup raises the purge warning, and the Phase 1 contract now describes the approved implementation. The targeted checks also verified shared grabs with unwritable caches, refusal to launch after shutdown, known-length and chunked upstream failure reporting, and expiry-based retry. The residual cases are below. Four of seven lessons directly applied to review and preflight. Mutation testing was skipped because the repository configures no runner.
+
+### F16 — Cached frames bypass generation checks
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🔎 MEDIUM — real tradeoff that merits review
+- **Dimension**: Plan Adherence
+- **Location**: castlib/frames.py:346
+- **Detail**: The fix for F10 shares the JPEG and guards stale cache misses. Both the initial cache hit and the hit after waiting for a slot at `castlib/frames.py:377` still return before generation and shutdown checks. A controlled check captured a generation, cleared the cache, repopulated it with a current request, and then received the new cached JPEG from a call with the old generation. The existing stale-generation test checks an empty cache. Phase 2 relies on the same rejection after its source checks.
+- **Fix**: Validate generation and shutdown state for both cache-hit paths under the existing lock order. Exercise a stale request against a populated cache and a cache hit after waiting for a slot.
+  - Strength: Makes cached results respect the same invalidation as shared and newly generated results.
+  - Tradeoff: Cache reads need a well-defined ordering with `clear()`, which already takes the cache lock before the state lock.
+  - Confidence: HIGH — the initial cache-hit case reproduced with one injected FFmpeg call.
+  - Blind spot: The second cache-hit path was checked by inspection.
+- **Decision**: FIXED — Fix, owner 2026-12-20: `_read` takes the source and its generation and, under the cache lock then the state lock (the order `clear()` uses), returns nothing once the generation moved on or the maker closed; `frame()` reads the generation first, and both cache-hit paths use it. Tests `test_cached_frame_refused_for_a_stale_generation` (a populated cache; after Quit), `test_queued_request_refuses_a_frame_cached_after_clear` (the hit after waiting for a slot); both failed on ac41e28. Siblings: none (the only cache reads); reopened: none
+
+### F17 — A second pipe error can drop an FFmpeg child from tracking before it is reaped
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🔎 MEDIUM — real tradeoff that merits review
+- **Dimension**: Safety & Quality
+- **Location**: castlib/frames.py:447
+- **Detail**: The fix for F11 prevents late launches and reaps children on ordinary shutdown. If the first `communicate()` fails and the cleanup `communicate()` also fails, the code suppresses that second error and discards the child anyway. A stub that failed both pipe calls confirmed that the kill was requested, `wait()` was never called, and the child was removed from tracking. This can leave Quit unable to account for a child whose termination has yet to complete.
+- **Fix**: Reap independently of pipe cleanup with a bounded wait. Keep a child tracked if its exit cannot be confirmed, and cover a second pipe failure.
+  - Strength: Retains an owner when FFmpeg output handling itself fails.
+  - Tradeoff: Cleanup must still respect the existing quit deadline.
+  - Confidence: HIGH for the loss of tracking after two errors.
+  - Blind spot: No native child was orphaned in this check. The double error was injected.
+- **Decision**: FIXED — Fix, owner 2026-12-20: after a failed wait the process is killed, its pipes drained (2 s) and its end awaited apart from them (2 s); it leaves the tracked set only once `poll()` confirms the end, else `close()` still owns it. Test `test_failed_wait_still_stops_the_process` (one and both pipe calls failing; an end never confirmed); siblings: none; reopened: none
+
+### F18 — A downstream abort can be marked as a Nextcloud failure
+
+- **Severity**: 👁️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Safety & Quality
+- **Location**: castlib/relay.py:150
+- **Detail**: The fix for F13 distinguishes upstream reads from client writes, but the client-disconnect handler omits `ConnectionAbortedError`. A controlled relay check supplied a complete upstream response and made the client write raise that exception. The relay let the exception escape and marked `upstream_broke` even though the source was healthy.
+- **Fix**: Handle connection-abort errors at the downstream write boundary and test that a client disconnect leaves the upstream failure flag clear.
+- **Decision**: FIXED — Fix, owner 2026-12-20: the client-write boundary catches `ConnectionError` (broken pipe, reset, aborted) and `TimeoutError` as the client gone, so the upstream flag stays clear; this also keeps an aborted TV connection from escaping as an error. Test `test_client_gone_is_not_an_upstream_failure` (the aborted case failed on ac41e28); siblings: castlib/server.py n/a (local files already catch any OSError there); reopened: none
+
+### F19 — The purge warning can still include a custom absolute cache path
+
+- **Severity**: 👁️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Safety & Quality
+- **Location**: castlib/frames.py:63
+- **Detail**: The fix for F14 abbreviates home and `LOCALAPPDATA` paths. Other paths are returned verbatim. With a fabricated `XDG_CACHE_HOME` outside the home directory, the configured cache path survived formatting unchanged. This hint can be visible in LAN Diagnostics.
+- **Fix**: Abbreviate paths rooted at `XDG_CACHE_HOME` and use a path-free fallback for an unrecognized cache root. Cover a custom cache directory in the formatter test.
+- **Decision**: FIXED — Fix, owner 2026-12-20: `shown()` also abbreviates `$XDG_CACHE_HOME`, and a root it does not know is reduced to its last three parts (`…/cast-tv/frames/nextcloud`). Test `test_hint_path_hides_the_account`; siblings: none; reopened: none
+
+### F20 — Fedora thumbnail acceptance does not track the stylesheet
+
+- **Severity**: 👁️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Success Criteria
+- **Location**: context/changes/s19-film-thumbnails/plan.md:174
+- **Detail**: The F9 fix depends on the rule in `castlib/ui/style.css`, and its recorded decision puts visual verification under row 1.5. The stylesheet appears in contract prose but is missing from the Phase 1 file declaration. The shared acceptance script lists the checked paths for 1.5 without it. A future CSS regression could leave a recorded manual confirmation current.
+- **Fix**: Include the stylesheet in row 1.5's checked surface, either through the Phase 1 file list or an explicit surface declaration.
+- **Decision**: FIXED — Fix, owner 2026-12-20: Phase 1's file declarations now list `castlib/items.py` and `castlib/ui/style.css` (section 2) and `tests/test_relay.py` (section 4), so row 1.5's checked surface includes the stylesheet. Siblings: none; reopened: none (1.5 and 1.6 are pending)
+
+### Re-review verification
+
+| Row | Command | Result |
+|-----|---------|--------|
+| 1.1 | `.venv/Scripts/python.exe -m pyflakes castlib tests` | Exit 0, no output |
+| 1.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 849 passed and 11 skipped in 199.16 s |
+| 1.3 | `.venv/Scripts/python.exe -m pytest tests/test_frames.py -rs` | Exit 0, 25 passed and 1 skipped on the standard PATH. With temporary FFmpeg 9.0.2, exit 0 and 26 passed in 11.24 s |
+| 1.4 | `node --check castlib/ui/app.js` | Exit 0, no output |
+
+The acceptance script exited 0. Fedora rows 1.5 and 1.6 are pending. A focused relay, Nextcloud, and UI test run passed all seven selected cases. The temporary FFmpeg copy was removed. The headless Chrome result covers the tile rendering in Chromium. The native Fedora window remains part of manual acceptance. No GitHub Actions run was listed for this branch.

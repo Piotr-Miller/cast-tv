@@ -151,7 +151,7 @@ def proxy(handler, item, body=True):
                 written += len(chunk)
                 if to_send is not None:
                     to_send -= len(chunk)
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (ConnectionError, TimeoutError):   # broken pipe, reset, aborted (Windows 10053)
             client_gone = True             # the TV seeked elsewhere, or ffmpeg has its frame
             handler.close_connection = True
         finally:
