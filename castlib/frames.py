@@ -43,6 +43,9 @@ STALE_TMP = 3600.0              # a half-written frame older than this is left o
 REAP = 2.0                      # seconds Quit waits for the ffmpeg processes it stopped
 SCALE = ("scale=w='min({0},iw)':h='min({0},ih)':force_original_aspect_ratio=decrease"
          ":force_divisible_by=2").format(FRAME_SIZE)
+# the demuxers ffmpeg may pick: the film containers cast-tv lists (mp4/m4v/mov, mkv/webm, avi, ts/m2ts,
+# mpg, wmv); never one that opens further inputs (ffconcat, HLS, DASH, image sequences)
+FORMATS = "mov,matroska,avi,mpegts,mpeg,mpegvideo,asf"
 SOURCE_NAME = re.compile(r"[a-z0-9_-]{1,32}")
 DECODER_MISSING = re.compile(r"Decoder \(codec ([A-Za-z0-9_-]+)\) not found|[Nn]o decoder for codec ([A-Za-z0-9_-]+)")
 UNREADABLE = ("No such file or directory", "Permission denied", "Server returned", "Connection refused",
@@ -106,9 +109,13 @@ def command(ffmpeg: str, src: str, seek: bool = True) -> list[str]:
     before it, keyframes only decoded), so ``select='gte(t,0)'`` keeps the first
     keyframe at or after 1 s whatever the film's first timestamp. The second
     (``seek=False``) takes the first keyframe: a film shorter than 1 s, or one
-    keyframe at its start.
+    keyframe at its start. ffmpeg reads only the one input it is given: a local
+    file, or cast-tv's own loopback media URL (``http,tcp``), through one of
+    ``FORMATS``; a file that names further inputs gives no frame.
     """
-    cmd = [ffmpeg, "-nostdin", "-v", "error", "-skip_frame", "nokey"]
+    protocols = "http,tcp" if src.startswith("http://") else "file"
+    cmd = [ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", protocols, "-format_whitelist", FORMATS,
+           "-skip_frame", "nokey"]
     if seek:
         cmd += ["-ss", "1", "-noaccurate_seek"]
     cmd += ["-i", src, "-vf", ("select='gte(t,0)'," + SCALE) if seek else SCALE,
@@ -388,15 +395,7 @@ class FrameMaker:
             with self._lock:
                 if self._closed or k in self._failed or self._gens.get(source, 0) != gen:
                     return None
-            data = failure = None
-            try:
-                with open_input() as src:
-                    data, failure = self._grab(ffmpeg, src)
-            except InputBroke:
-                if data is None:
-                    failure = TRANSIENT               # the transfer broke: whatever ffmpeg made of it
-            except Exception:
-                return None
+            data, failure = self._grab(ffmpeg, open_input)
         with self._cache_lock:
             with self._lock:
                 current = self._gens.get(source, 0) == gen and not self._closed
@@ -409,17 +408,35 @@ class FrameMaker:
             self._write(path, data)
         return data
 
-    def _grab(self, ffmpeg: str, src: str) -> tuple[bytes | None, str | None]:
-        data, kind = self._attempt(command(ffmpeg, src, seek=True))
+    def _grab(self, ffmpeg: str, open_input) -> tuple[bytes | None, str | None]:
+        """Both attempts, each with an input of its own: the source checks it again before the second.
+
+        ``(jpeg, None)``, ``(None, TRANSIENT | FOR_RUN)``, or ``(None, None)``
+        when there is nothing to remember (the source refused, or Quit).
+        """
+        data, kind = self._try(ffmpeg, open_input, seek=True)
         if data is not None or kind != RETRY:
             return data, kind
         with self._lock:
             if self._closed:
                 return None, None                     # Quit stopped the first attempt: nothing to remember
-        data, kind = self._attempt(command(ffmpeg, src, seek=False))
+        data, kind = self._try(ffmpeg, open_input, seek=False)
         if data is not None:
             return data, None
-        return None, TRANSIENT if kind == TRANSIENT else FOR_RUN
+        return None, kind if kind in (TRANSIENT, None) else FOR_RUN
+
+    def _try(self, ffmpeg: str, open_input, seek: bool) -> tuple[bytes | None, str | None]:
+        """One attempt with its own ``open_input()``; ``(None, None)`` when the source refused it."""
+        data = kind = None
+        try:
+            with open_input() as src:
+                data, kind = self._attempt(command(ffmpeg, src, seek=seek))
+        except InputBroke:
+            if data is None:
+                kind = TRANSIENT                      # the transfer broke: whatever ffmpeg made of it
+        except Exception:
+            return None, None                         # refused (a removed folder, a swapped file): not remembered
+        return data, kind
 
     def _attempt(self, cmd: list[str]) -> tuple[bytes | None, str | None]:
         """One ffmpeg run: ``(jpeg, None)``, or ``(None, TRANSIENT | FOR_RUN | RETRY)``."""

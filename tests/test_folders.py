@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 
 import pytest
 
@@ -692,11 +691,39 @@ def test_film_frame_refused_from_lan(app, tree, monkeypatch):
     assert status == 403 and d["error"]["code"] == "forbidden_host_only" and run.cmds == []
 
 
+@pytest.mark.parametrize("change", ["root_removed", "edited", "swap"])
+def test_second_attempt_rechecks_the_file(cfg, tree, change):
+    """Phase 2 review F1: the file changes during the first attempt: the fallback attempt never reads it."""
+    from tests.test_frames import Runner
+    media, outside = tree
+    if change == "swap":
+        _symlink(outside / "secret.mp4", cfg / "probe.mp4")
+    path = media / "clip.mp4"
+
+    def answer(cmd):
+        if change == "root_removed":
+            src.remove({"root": rid})
+        elif change == "edited":
+            path.write_bytes(b"\1" * 301)                     # another version
+        else:
+            os.remove(path)
+            _symlink(outside / "secret.mp4", path)
+        return subprocess.CompletedProcess(cmd, 1, b"", b"")   # no frame, no reason: a fallback would follow
+    run = Runner(answer)
+    src = _framed(cfg, run)
+    src.connect({"path": str(media)})
+    rid = _rid(src, media)
+    film = _film(src, rid)
+    assert src.thumb_bytes(film.id) is None
+    assert len(run.cmds) == 1 and src.frames.reports == []
+    assert not os.path.isdir(_frames_dir(cfg)) or os.listdir(_frames_dir(cfg)) == []
+
+
 @pytest.mark.parametrize("change", ["swap", "root_removed"])
 def test_queued_grab_rechecks_the_file(cfg, tree, change):
     """The file changes while its grab waits for a slot: no frame, and ffmpeg never reads it (plan review F2, F6)."""
     from castlib import frames
-    from tests.test_frames import FRAME, Runner
+    from tests.test_frames import FRAME, Runner, Slots
     media, outside = tree
     if change == "swap":
         _symlink(outside / "secret.mp4", cfg / "probe.mp4")   # skip before any thread waits, not mid-way
@@ -713,15 +740,16 @@ def test_queued_grab_rechecks_the_file(cfg, tree, change):
     src = _framed(cfg, run)
     src.connect({"path": str(media)})
     rid = _rid(src, media)
+    slots = Slots(src.frames)
     blockers = [threading.Thread(target=src.thumb_bytes, args=(_film(src, rid, n).id,)) for n in ("b1.mp4", "b2.mp4")]
     for t in blockers:
         t.start()
     wait_for(lambda: len(run.cmds) == frames.SLOTS)
     result = []
     film = _film(src, rid)
-    waiter = threading.Thread(target=lambda: result.append(src.thumb_bytes(film.id)))
+    waiter = threading.Thread(target=lambda: result.append(src.thumb_bytes(film.id)), name="target")
     waiter.start()
-    time.sleep(0.2)                                           # checked, it now waits for a slot
+    wait_for(lambda: "target" in slots.waiting)              # phase 2 review F3: checked, it now waits for a slot
     if change == "swap":
         os.remove(media / "clip.mp4")
         _symlink(outside / "secret.mp4", media / "clip.mp4")

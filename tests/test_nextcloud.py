@@ -1576,7 +1576,7 @@ def test_broken_transfer_is_retried_later(app, fake):
 
     def run(cmd, **kwargs):
         calls.append(cmd)
-        if len(calls) > 2:
+        if len(calls) > 1:
             return subprocess.CompletedProcess(cmd, 0, FRAME, b"")
         for item in app.registry.items():
             item.upstream_broke = True                       # what the relay sets when Nextcloud breaks off
@@ -1585,7 +1585,7 @@ def test_broken_transfer_is_retried_later(app, fake):
     _signed_in_app(app, fake)
     first = _listed(app)["103"]["thumb"]
     status, _, _, _ = request(app.base_url, "GET", first)
-    assert status == 404 and len(calls) == 2
+    assert status == 404 and len(calls) == 1                  # phase 2 review F1: no second run on a broken input
     clock.now += frames.RETRY_AFTER + 1
     again = _listed(app)["103"]["thumb"]
     assert again == first + "&r=1"                            # transient, not remembered for the run

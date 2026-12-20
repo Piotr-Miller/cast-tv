@@ -45,6 +45,21 @@ class Runner:
             return [c for c, _ in self.calls]
 
 
+class Slots:
+    """The maker's grab slots, noting the name of each thread that reaches them (phase 2 review F3)."""
+
+    def __init__(self, maker):
+        self.inner, self.waiting = maker._slots, []
+        maker._slots = self
+
+    def __enter__(self):
+        self.waiting.append(threading.current_thread().name)
+        return self.inner.__enter__()
+
+    def __exit__(self, *exc):
+        return self.inner.__exit__(*exc)
+
+
 def given(src=URL):
     return lambda: contextlib.nullcontext(src)
 
@@ -79,7 +94,8 @@ def test_command_and_timeout(tmp_path):
     assert looked == ["ffmpeg"]                               # looked up once per run
     cmd, kwargs = run.calls[0]
     i = cmd.index("-i")
-    assert cmd[:i] == [FF, "-nostdin", "-v", "error", "-skip_frame", "nokey", "-ss", "1", "-noaccurate_seek"]
+    assert cmd[:i] == [FF, "-nostdin", "-v", "error", "-protocol_whitelist", "http,tcp",
+                       "-format_whitelist", frames.FORMATS, "-skip_frame", "nokey", "-ss", "1", "-noaccurate_seek"]
     assert cmd[i + 1] == URL
     assert cmd[i + 2:] == ["-vf", "select='gte(t,0)',scale=w='min(512,iw)':h='min(512,ih)'"
                            ":force_original_aspect_ratio=decrease:force_divisible_by=2",
@@ -387,14 +403,16 @@ def test_close_refuses_and_wakes(tmp_path):
 
     def ask(k):
         out[k].append(fm.frame("nextcloud", k, "v", given()))
+    slots = Slots(fm)
     busy = [threading.Thread(target=ask, args=(k,)) for k in ("a", "b")]
     for t in busy:
         t.start()
     wait_for(lambda: len(run.calls) == 2)                     # both slots taken
-    queued = threading.Thread(target=ask, args=("c",))        # waits for a slot
+    queued = threading.Thread(target=ask, args=("c",), name="queued")   # waits for a slot
     same = threading.Thread(target=ask, args=("a",))          # waits for a's grab
     queued.start()
     same.start()
+    wait_for(lambda: "queued" in slots.waiting)
     same.join(0.2)
     fm.close()                                                # Quit
     same.join(5)
@@ -541,14 +559,16 @@ def test_queued_request_refuses_a_frame_cached_after_clear(tmp_path):
     go = threading.Event()
     run = Runner(lambda cmd: go.wait(5) and done(cmd, FRAME))
     fm = maker(tmp_path, run)
+    slots = Slots(fm)
     out = {}
     busy = [threading.Thread(target=lambda k=k: fm.frame("nextcloud", k, "v", given())) for k in ("a", "b")]
     for t in busy:
         t.start()
     wait_for(lambda: len(run.calls) == 2)                     # both slots taken
-    queued = threading.Thread(target=lambda: out.setdefault("c", fm.frame("nextcloud", "c", "v", given())))
+    queued = threading.Thread(target=lambda: out.setdefault("c", fm.frame("nextcloud", "c", "v", given())),
+                              name="queued")
     queued.start()
-    queued.join(0.2)
+    wait_for(lambda: "queued" in slots.waiting)               # past its cache check, waiting for a slot
     fm.clear("nextcloud")
     path = fm._path("nextcloud", "c", "v")                    # the new sign-in's frame, cached meanwhile
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -558,6 +578,48 @@ def test_queued_request_refuses_a_frame_cached_after_clear(tmp_path):
     for t in busy + [queued]:
         t.join(5)
     assert out == {"c": None} and len(run.calls) == 2
+
+
+def test_decoder_reads_only_the_given_input(tmp_path):
+    """Phase 2 review F2: ffmpeg opens a local file or the loopback URL only, through a film demuxer, both attempts."""
+    from castlib import media
+    run = Runner(lambda cmd: done(cmd, b"", b"", 1))          # no frame: both attempts run
+    fm = maker(tmp_path, run)
+    local = os.path.join(str(tmp_path), "Films", "a b.mp4")
+    assert fm.frame("folders", "k", "v", given(local)) is None and len(run.calls) == 2
+    assert fm.frame("nextcloud", "k", "v", given(URL)) is None and len(run.calls) == 4
+    for (cmd, _), protocols in zip(run.calls, ("file", "file", "http,tcp", "http,tcp")):
+        i = cmd.index("-i")
+        assert cmd[cmd.index("-protocol_whitelist") + 1] == protocols and cmd.index("-protocol_whitelist") < i
+        assert cmd[cmd.index("-format_whitelist") + 1] == frames.FORMATS and cmd.index("-format_whitelist") < i
+    demuxer = {".mp4": "mov", ".m4v": "mov", ".mov": "mov", ".mkv": "matroska", ".webm": "matroska",
+               ".avi": "avi", ".ts": "mpegts", ".m2ts": "mpegts", ".mpg": "mpeg", ".mpeg": "mpeg", ".wmv": "asf"}
+    films = {ext for ext, mime in media.MIME.items() if mime.startswith("video/")}
+    assert films == set(demuxer)                              # a new film type needs its demuxer here
+    assert set(demuxer.values()) <= set(frames.FORMATS.split(","))
+
+
+def test_each_attempt_opens_its_input_again(tmp_path):
+    """Phase 2 review F1: the second attempt asks the source again; a refusal then ends the grab, unremembered."""
+    opened = []
+
+    def checked(refuse_second):
+        @contextlib.contextmanager
+        def opened_input():
+            opened.append(1)
+            if refuse_second and len(opened) == 2:
+                raise RuntimeError("the folder was removed")
+            yield URL
+        return opened_input
+    run = Runner(lambda cmd: done(cmd, b"", b"", 1))          # the first attempt gives nothing: a second one
+    fm = maker(tmp_path, run)
+    assert fm.frame("nextcloud", "k", "v", checked(refuse_second=False)) is None
+    assert len(opened) == 2 and len(run.calls) == 2           # one check per ffmpeg run
+    opened.clear()
+    assert fm.frame("nextcloud", "k2", "v", checked(refuse_second=True)) is None
+    assert len(opened) == 2 and len(run.calls) == 3           # refused before the second run
+    run.answer = lambda cmd: done(cmd, FRAME)
+    assert fm.frame("nextcloud", "k2", "v", given()) == FRAME   # a refusal is not remembered as a failure
 
 
 def test_broken_input_is_transient(tmp_path):
@@ -572,7 +634,8 @@ def test_broken_input_is_transient(tmp_path):
         return opened
     run = Runner(lambda cmd: done(cmd, b"", b"[mov,mp4] moov atom not found", 1))   # no transport words at all
     fm = maker(tmp_path, run, clock=clock)
-    assert fm.frame("nextcloud", "k", "v", broken()) is None and len(run.calls) == 2
+    assert fm.frame("nextcloud", "k", "v", broken()) is None
+    assert len(run.calls) == 1                                # phase 2 review F1: no second attempt on a broken input
     clock.now += frames.RETRY_AFTER + 1
     assert fm.retry_round("nextcloud", "k", "v") == 1         # transient: the listing gives a new URL
     run.answer = lambda cmd: done(cmd, FRAME)
@@ -613,7 +676,18 @@ def test_real_ffmpeg_frame(tmp_path):
     _make(ffmpeg, short, "-f", "lavfi", "-i", "color=c=0x0000FF:s=320x240:r=25:d=0.5", *enc)
     portrait = films / "portrait.mp4"
     _make(ffmpeg, portrait, "-f", "lavfi", "-i", "color=c=0x00FF00:s=128x720:r=25:d=2", *enc)
+    others = {}                                               # phase 2 review F2: each listed container
+    for ext, args in ((".mkv", ["-c:v", "mpeg4"]), (".avi", ["-c:v", "mpeg4"]), (".mov", ["-c:v", "mpeg4"]),
+                      (".ts", ["-c:v", "mpeg2video"]), (".mpg", ["-c:v", "mpeg2video"]), (".wmv", ["-c:v", "wmv2"])):
+        others[ext] = films / ("red" + ext)
+        _make(ffmpeg, others[ext], "-f", "lavfi", "-i", "color=c=0xFF0000:s=320x240:r=25:d=2", *args)
+    chain = films / "list.mp4"                                # a playlist named as a film: it names another file
+    chain.write_text("ffconcat version 1.0\nfile rgb.mp4\n", encoding="utf-8")
     fm = FrameMaker(str(tmp_path / "cache"), lambda e: None)
+    for ext, film in others.items():
+        data = fm.frame("folders", str(film), "1", given(str(film)))
+        assert data is not None and frames.is_jpeg(data), ext
+    assert fm.frame("folders", str(chain), "1", given(str(chain))) is None   # never followed
     got = {}
     for film in (rgb, late, one, short, portrait):
         data = fm.frame("folders", str(film), "1", given(str(film)))
