@@ -62,12 +62,13 @@ class InputBroke(Exception):
 
 def shown(path: str) -> str:
     """``path`` without the account's name: ``%LOCALAPPDATA%\\…`` or ``~/…`` (a hint also reaches LAN clients)."""
-    for base, name in ((os.environ.get("LOCALAPPDATA"), "%LOCALAPPDATA%"), (os.path.expanduser("~"), "~")):
+    for base, name in ((os.environ.get("LOCALAPPDATA"), "%LOCALAPPDATA%"),
+                       (os.environ.get("XDG_CACHE_HOME"), "$XDG_CACHE_HOME"), (os.path.expanduser("~"), "~")):
         if base and base != "~":
             base = base.rstrip("\\/")
             if os.path.normcase(path).startswith(os.path.normcase(base) + os.sep):
                 return name + path[len(base):]
-    return path
+    return os.path.join("\u2026", *os.path.normpath(path).split(os.sep)[-3:])   # a root of its own: its end only
 
 
 def install_hint(platform: str | None = None) -> str:
@@ -224,8 +225,12 @@ class FrameMaker:
         name = json.dumps([source, key, version])     # ensure_ascii: any path, surrogates included, hashes
         return os.path.join(self._folder(source), hashlib.sha256(name.encode("ascii")).hexdigest() + ".jpg")
 
-    def _read(self, path: str) -> bytes | None:
+    def _read(self, path: str, source: str, gen: int) -> bytes | None:
+        """The cached frame, only while ``source`` is still at ``gen`` and the maker open (``clear`` cannot interleave)."""
         with self._cache_lock:
+            with self._lock:
+                if self._closed or self._gens.get(source, 0) != gen:
+                    return None
             try:
                 with open(path, "rb") as fh:
                     data = fh.read(OUTPUT_LIMIT + 1)
@@ -343,13 +348,16 @@ class FrameMaker:
             return None
         k = (source, key, version)
         path = self._path(source, key, version)
-        hit = self._read(path)
+        with self._lock:
+            gen = self._gens.get(source, 0)
+            if self._closed or (generation is not None and generation != gen):
+                return None
+        hit = self._read(path, source, gen)
         if hit is not None:
             return hit
         with self._lock:
             self._expire(k)
-            gen = self._gens.get(source, 0)
-            if self._closed or k in self._failed or (generation is not None and generation != gen):
+            if self._closed or k in self._failed or self._gens.get(source, 0) != gen:
                 return None
             pending = (k, gen)
             shared = self._pending.get(pending)
@@ -374,7 +382,7 @@ class FrameMaker:
     def _make(self, k: tuple, gen: int, path: str, ffmpeg: str, open_input) -> bytes | None:
         source = k[0]
         with self._slots:
-            hit = self._read(path)                    # made for another request while this one waited
+            hit = self._read(path, source, gen)       # made for another request while this one waited
             if hit is not None:
                 return hit
             with self._lock:
@@ -449,13 +457,18 @@ class FrameMaker:
         except BaseException:
             _kill(proc)                               # a timeout, or anything else: it does not outlive the call
             try:
-                proc.communicate(timeout=REAP)
+                proc.communicate(timeout=REAP)        # drain the pipes
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=REAP)               # its end, apart from the pipes
             except Exception:
                 pass
             raise
         finally:
-            with self._proc_lock:
-                self._procs.discard(proc)
+            if proc.poll() is not None:               # ended: otherwise close() still owns it
+                with self._proc_lock:
+                    self._procs.discard(proc)
         return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
 
 

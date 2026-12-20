@@ -171,7 +171,7 @@ decoder).
 
 #### 2. App wiring, the thumb route and the relay's byte count
 
-**Files**: `castlib/app.py`, `castlib/api.py`, `castlib/relay.py`, `castlib/ui/app.js`, `castlib/ui/index.html`
+**Files**: `castlib/app.py`, `castlib/api.py`, `castlib/relay.py`, `castlib/items.py`, `castlib/ui/app.js`, `castlib/ui/index.html`, `castlib/ui/style.css` (items.py and style.css added by owner decision 2026-12-20, phase 1 review F13, F20)
 
 **Intent**: Create one frame maker per app with `config.cache_dir()` and `errors.push`, hand it
 to the sources that make frames, and let the thumb route fall back to `thumb()` when
@@ -209,7 +209,7 @@ calls `frames.clear("nextcloud")`.
 
 #### 4. Tests
 
-**Files**: `tests/test_frames.py`, `tests/test_nextcloud.py`, `tests/test_api.py`, `tests/test_ui.py`
+**Files**: `tests/test_frames.py`, `tests/test_nextcloud.py`, `tests/test_api.py`, `tests/test_ui.py`, `tests/test_relay.py`
 
 **Intent**: Cover the maker with an injected `run` (command, timeout, limit of two, cache
 hit/miss, version change, eviction past 100 MB, failure memory, once-only reports, short-film

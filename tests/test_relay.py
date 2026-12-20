@@ -137,3 +137,42 @@ def test_cut_chunked_upstream_is_marked(server, upstream):
     status, headers, body, _ = request(base, "GET", "/m/%s/%s" % (srv.media_token, item.id))
     assert status == 200 and "Content-Length" not in headers and body == BODY[:100]
     assert item.upstream_broke is True
+
+
+class _AbortingHandler:
+    """A request handler whose client goes away mid-answer with ``error``, for ``relay.proxy`` itself."""
+    command, path = "GET", "/m/token/item"
+
+    def __init__(self, error):
+        self.headers, self.close_connection, self.error = {}, False, error
+        self.wfile = self
+
+    def dbg(self, item, msg):
+        pass
+
+    def plain_error(self, code):
+        raise AssertionError("refused: %d" % code)
+
+    def send_response(self, code):
+        self.status = code
+
+    def send_header(self, *a):
+        pass
+
+    def end_headers(self):
+        pass
+
+    def write(self, data):
+        raise self.error
+
+
+@pytest.mark.parametrize("error", [ConnectionAbortedError(10053, "aborted"), ConnectionResetError(), BrokenPipeError()])
+def test_client_gone_is_not_an_upstream_failure(upstream, error):
+    """S-19 review F18: a client that drops the connection (Windows: aborted) leaves the upstream flag clear."""
+    from castlib import relay
+    up = upstream(BODY)
+    item = MediaItem(kind="video", title="clip", mime="video/mp4", source="link", source_id="s",
+                     resolve=lambda: Upstream(up.base + "/clip"))
+    handler = _AbortingHandler(error)
+    relay.proxy(handler, item)
+    assert handler.status == 200 and handler.close_connection is True and item.upstream_broke is False

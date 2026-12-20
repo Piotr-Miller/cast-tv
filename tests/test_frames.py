@@ -366,7 +366,11 @@ def test_hint_path_hides_the_account(tmp_path, monkeypatch):
     nix = os.path.join(str(home), ".cache", "cast-tv", "frames", "nextcloud")
     assert frames.shown(win) == "%LOCALAPPDATA%" + win[len(str(local)):]
     assert frames.shown(nix) == "~" + nix[len(str(home)):]
-    assert frames.shown(os.path.join(str(tmp_path), "elsewhere")) == os.path.join(str(tmp_path), "elsewhere")
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    odd = os.path.join(str(tmp_path), "custom", "cast-tv", "frames", "nextcloud")
+    assert frames.shown(odd) == os.path.join("\u2026", "cast-tv", "frames", "nextcloud")   # review F19: its end only
+    monkeypatch.setenv("XDG_CACHE_HOME", os.path.join(str(tmp_path), "custom"))
+    assert frames.shown(odd) == "$XDG_CACHE_HOME" + odd[len(os.path.join(str(tmp_path), "custom")):]
     fm = maker(tmp_path / "home" / ".cache" / "cast-tv")
     monkeypatch.setattr(frames.shutil, "rmtree", lambda path, ignore_errors=False: None)
     os.makedirs(os.path.join(fm.root, "nextcloud"))
@@ -453,26 +457,39 @@ def test_no_ffmpeg_starts_after_close(tmp_path, monkeypatch):
 def test_failed_wait_still_stops_the_process(tmp_path, monkeypatch):
     """Review F11: an error while waiting for ffmpeg kills it and keeps it tracked until then."""
     class Proc:
-        def __init__(self, *a, **k):
+        def __init__(self, pipes_fail=1, ends=True):
             self.killed = False
             self.calls = 0
+            self.waited = False
+            self.pipes_fail, self.ends = pipes_fail, ends
 
         def communicate(self, timeout=None):
             self.calls += 1
             assert fm._procs == {self}                       # tracked while it may still run
-            if self.calls == 1:
+            if self.calls <= self.pipes_fail:
                 raise RuntimeError("interrupted")
             return b"", b""
 
         def kill(self):
             self.killed = True
-    made = []
-    monkeypatch.setattr(frames.subprocess, "Popen", lambda *a, **k: made.append(Proc()) or made[-1])
-    fm = FrameMaker(str(tmp_path), lambda e: None, which=lambda name: FF)
-    with pytest.raises(RuntimeError):
-        fm._run_tracked(["ffmpeg"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
-    (proc,) = made
-    assert proc.killed and proc.calls == 2 and not fm._procs
+
+        def wait(self, timeout=None):
+            self.waited = True
+            if not self.ends:
+                raise subprocess.TimeoutExpired("ffmpeg", timeout)
+
+        def poll(self):
+            return -9 if self.killed and self.ends else None
+    for pipes_fail, ends in ((1, True), (2, True), (2, False)):     # review F17: both pipe calls failing
+        made = []
+        monkeypatch.setattr(frames.subprocess, "Popen",
+                            lambda *a, **k: made.append(Proc(pipes_fail, ends)) or made[-1])
+        fm = FrameMaker(str(tmp_path), lambda e: None, which=lambda name: FF)
+        with pytest.raises(RuntimeError):
+            fm._run_tracked(["ffmpeg"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        (proc,) = made
+        assert proc.killed and proc.calls == 2 and proc.waited
+        assert fm._procs == (set() if ends else {proc})       # an end not confirmed: close() still owns it
 
 
 def test_shared_grab_gives_the_frame_without_a_cache(tmp_path):
@@ -504,6 +521,43 @@ def test_stale_generation_refused(tmp_path):
     assert fm.frame("nextcloud", "k", "v", given(), generation=seen) is None and run.calls == []
     run.answer = lambda cmd: done(cmd, FRAME)
     assert fm.frame("nextcloud", "k", "v", given(), generation=seen + 1) == FRAME
+
+
+def test_cached_frame_refused_for_a_stale_generation(tmp_path):
+    """Review F16: a caller from before a clear() gets nothing, even once the cache holds the frame again."""
+    run = Runner()
+    fm = maker(tmp_path, run)
+    seen = fm.generation("nextcloud")
+    fm.clear("nextcloud")
+    assert fm.frame("nextcloud", "k", "v", given()) == FRAME   # signed in again: the frame is cached anew
+    assert fm.frame("nextcloud", "k", "v", given(), generation=seen) is None
+    assert fm.frame("nextcloud", "k", "v", given(), generation=seen + 1) == FRAME and len(run.calls) == 1
+    fm.close()
+    assert fm.frame("nextcloud", "k", "v", given()) is None    # nothing served after Quit
+
+
+def test_queued_request_refuses_a_frame_cached_after_clear(tmp_path):
+    """Review F16: a request queued for a slot before a clear() does not take the frame cached after it."""
+    go = threading.Event()
+    run = Runner(lambda cmd: go.wait(5) and done(cmd, FRAME))
+    fm = maker(tmp_path, run)
+    out = {}
+    busy = [threading.Thread(target=lambda k=k: fm.frame("nextcloud", k, "v", given())) for k in ("a", "b")]
+    for t in busy:
+        t.start()
+    wait_for(lambda: len(run.calls) == 2)                     # both slots taken
+    queued = threading.Thread(target=lambda: out.setdefault("c", fm.frame("nextcloud", "c", "v", given())))
+    queued.start()
+    queued.join(0.2)
+    fm.clear("nextcloud")
+    path = fm._path("nextcloud", "c", "v")                    # the new sign-in's frame, cached meanwhile
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(FRAME)
+    go.set()
+    for t in busy + [queued]:
+        t.join(5)
+    assert out == {"c": None} and len(run.calls) == 2
 
 
 def test_broken_input_is_transient(tmp_path):
