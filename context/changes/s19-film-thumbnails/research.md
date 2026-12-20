@@ -269,9 +269,10 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 
 ### Row 3.2 — 2026-12-20, read on GitHub (PR #131) from the Windows 11 laptop, commit 13487ba
 
-- **Material:** README.md: the ffmpeg line in the install section, the Folders paragraph's pointer,
-  the *Film thumbnails* section (install on Fedora and Windows, the Diagnostics entry with its
-  Copy command button, what is read, retries, the film types that get a frame, the frames cache),
-  the frames row in "Where files live" and the Limitations line; `context/foundation/prd.md`:
-  FR-014 (Nextcloud films), FR-016 (Folders films) and the dependencies line.
+- **Material:** as Claude pointed to them: the README's *Film thumbnails* section (install on
+  Fedora and Windows, the Diagnostics entry with its Copy command button, what is read, retries,
+  the film types that get a frame, the frames cache) and `context/foundation/prd.md`'s lines on
+  film frames (FR-014 Nextcloud films, FR-016 Folders films, the dependencies line). The README's
+  other film-thumbnail lines (the install section, "Where files live", Limitations) are in the
+  same PR diff but were not pointed to separately.
 - **Seen:** the owner read them and answered "ok"; nothing to change.
