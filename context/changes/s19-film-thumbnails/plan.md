@@ -449,4 +449,4 @@ None: a new cache folder, created on first use.
 
 #### Manual
 
-- [ ] 3.2 The owner reads the README film-thumbnail lines and the PRD sentence
+- [x] 3.2 The owner reads the README film-thumbnail lines and the PRD sentence — accepted at 13487ba784d48825fd118a6b4b14d0282462ffd0
