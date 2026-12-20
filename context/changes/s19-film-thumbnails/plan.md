@@ -149,7 +149,9 @@ a refusal then ends the grab without remembering a failure (owner decision 2026-
 review F1). ffmpeg reads only the input it is given: `-protocol_whitelist file` for a path,
 `http,tcp` for the loopback URL, and `-format_whitelist` naming the demuxers of the film types
 cast-tv lists (`mov,matroska,avi,mpegts,mpeg,mpegvideo,asf`), so a file that names further inputs
-(a playlist, a concat list) gives no frame (owner decision 2026-12-20, phase 2 review F2); `key` is the stable
+(a playlist, a concat list) gives no frame (owner decision 2026-12-20, phase 2 review F2); the list
+also holds `m4v` (a raw MPEG-4 `.m4v`), `flv` and `ogg` (Nextcloud's `.flv` and `.ogv`), and any
+other type keeps the gradient (owner decision 2026-12-20, phase 2 review F5); `key` is the stable
 identity inside the source (never written in clear: the filename is
 `sha256(source, key, version)`); `clear(source)` bumps the source's generation, forgets its
 remembered failures and deletes its folder under the cache lock, and reports `frames_not_cleared`

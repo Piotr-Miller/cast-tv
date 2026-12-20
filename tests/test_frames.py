@@ -596,7 +596,10 @@ def test_decoder_reads_only_the_given_input(tmp_path):
                ".avi": "avi", ".ts": "mpegts", ".m2ts": "mpegts", ".mpg": "mpeg", ".mpeg": "mpeg", ".wmv": "asf"}
     films = {ext for ext, mime in media.MIME.items() if mime.startswith("video/")}
     assert films == set(demuxer)                              # a new film type needs its demuxer here
-    assert set(demuxer.values()) <= set(frames.FORMATS.split(","))
+    allowed = set(frames.FORMATS.split(","))
+    assert set(demuxer.values()) <= allowed
+    # phase 2 review F5: a raw MPEG-4 .m4v, and Nextcloud's other video types (3gp, vob, flv, ogv)
+    assert {"m4v", "mov", "mpeg", "flv", "ogg"} <= allowed
 
 
 def test_each_attempt_opens_its_input_again(tmp_path):
@@ -678,7 +681,9 @@ def test_real_ffmpeg_frame(tmp_path):
     _make(ffmpeg, portrait, "-f", "lavfi", "-i", "color=c=0x00FF00:s=128x720:r=25:d=2", *enc)
     others = {}                                               # phase 2 review F2: each listed container
     for ext, args in ((".mkv", ["-c:v", "mpeg4"]), (".avi", ["-c:v", "mpeg4"]), (".mov", ["-c:v", "mpeg4"]),
-                      (".ts", ["-c:v", "mpeg2video"]), (".mpg", ["-c:v", "mpeg2video"]), (".wmv", ["-c:v", "wmv2"])):
+                      (".ts", ["-c:v", "mpeg2video"]), (".mpg", ["-c:v", "mpeg2video"]), (".wmv", ["-c:v", "wmv2"]),
+                      (".m4v", ["-c:v", "mpeg4", "-f", "m4v"]),           # review F5: a raw MPEG-4 stream
+                      (".flv", ["-c:v", "flv1"])):                        # review F5: a Nextcloud video type
         others[ext] = films / ("red" + ext)
         _make(ffmpeg, others[ext], "-f", "lavfi", "-i", "color=c=0xFF0000:s=320x240:r=25:d=2", *args)
     chain = films / "list.mp4"                                # a playlist named as a film: it names another file
