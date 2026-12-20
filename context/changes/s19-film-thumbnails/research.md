@@ -254,3 +254,15 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 - **Real ffmpeg test:** with that `bin` folder first on `PATH`, `tests/test_frames.py::
   test_real_ffmpeg_frame` passed (every container in it, `.m4v` and `.flv` included), and the full
   suite gave 870 passed, 14 skipped.
+
+### Row 2.4 re-check — 2026-12-20, the same laptop, commit 376de7f
+
+- **Setup:** in a new PowerShell window, ffmpeg's folder was taken off that window's `Path` only;
+  `where.exe ffmpeg` printed `INFO: Could not find files for the given pattern(s).` and this
+  branch's cast-tv was started from that window.
+- **Without ffmpeg:** in the Folders tab, the same folder's film tiles kept the gradient. The
+  Diagnostics panel held one "Film thumbnails need ffmpeg" entry with `winget install Gyan.FFmpeg`
+  in its own box and a Copy command button. Copy command showed "Copied.", and the text pasted
+  into Notepad was the command.
+- **With ffmpeg:** cast-tv closed with its close button and started from a new PowerShell window
+  with the usual `Path`; the same folder's film tiles showed frames. The owner: "ok".
