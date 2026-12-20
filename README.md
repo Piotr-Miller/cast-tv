@@ -268,8 +268,8 @@ film is read through cast-tv's own address on this computer, so `ffmpeg` never s
 password; it reads part of the film, not the whole file. Two films are read at a time.
 A film `ffmpeg` cannot turn into a frame keeps its placeholder until cast-tv restarts; one that
 timed out or could not be read is tried again after 5 minutes, when its folder is opened again.
-MOV, MP4, M4V, MKV, WebM, AVI, MPEG-TS, MPEG, WMV, FLV and OGV films get a frame; a film of
-another kind may keep the placeholder.
+MOV, MP4, M4V, 3GP, MKV, WebM, AVI, MPEG-TS, MPEG, VOB, WMV, FLV and OGV films get a frame; a
+film of another kind may keep the placeholder.
 
 Frames are kept as JPEG files under `frames/` in the cache directory (below), at most 100 MB in
 all, the least recently used removed first; an edited film gets a new frame. **Disconnect** in

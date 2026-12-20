@@ -1,7 +1,7 @@
 ---
 change_id: s19-film-thumbnails
 title: "Film tiles with a frame cast-tv makes itself (Nextcloud, then Folders)"
-status: implemented
+status: impl_reviewed
 created: 2026-12-12
 updated: 2026-12-20
 archived_at: null
@@ -27,3 +27,4 @@ Owner 2026-12-12: ffmpeg comes from the system (option a in research.md, Open Qu
 2026-12-20: owner decision — Manual rows 2.3 and 2.4 declare their surface (Folders, frame maker, app, API, UI files); plan.md Phase 2 Manual Verification (phase 2 review F4).
 2026-12-20: phase 2 re-review 2 triaged by the owner: F5 fixed, no further round for phase 2 (the full review after phase 3 covers it).
 2026-12-20: owner decision — the ffmpeg format list also allows m4v, flv and ogg (a raw .m4v; Nextcloud's .flv and .ogv); plan.md Phase 1 Contract (phase 2 review F5).
+2026-12-20: full review (reviews/impl-review-a9b695d.md) APPROVED; its one observation F1 fixed by the owner's decision (the README names 3GP and VOB).
