@@ -20,3 +20,8 @@ Owner 2026-12-12: ffmpeg comes from the system (option a in research.md, Open Qu
 2026-12-20: phase 1 re-review 2 triaged by the owner on the Lead's recommendations: F9–F15 fixed; plan.md Phase 1 contracts updated (owner decisions), Phase 2 gets the generation handoff (F10).
 
 2026-12-20: phase 1 re-review 3 triaged by the owner: F16–F20 fixed, no further round for phase 1 (the phase 2 review and the full review after phase 3 cover these fixes).
+
+2026-12-20: phase 2 review (reviews/impl-review-phase-2-5e2bf0e.md) triaged by the owner: F1–F4 fixed; a re-review follows.
+2026-12-20: owner decision — each ffmpeg attempt opens its input again, so the second attempt reads a file the source has just checked; plan.md Phase 1 Contract, Phase 2 Folders Contract (phase 2 review F1).
+2026-12-20: owner decision — ffmpeg reads only the given input: protocol whitelist (file, or http,tcp for the loopback URL) and a format whitelist of the listed film demuxers; plan.md Phase 1 Contract (phase 2 review F2).
+2026-12-20: owner decision — Manual rows 2.3 and 2.4 declare their surface (Folders, frame maker, app, API, UI files); plan.md Phase 2 Manual Verification (phase 2 review F4).

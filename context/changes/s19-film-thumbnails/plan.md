@@ -143,7 +143,13 @@ can stop it; tests pass a `subprocess.run` stand-in (owner decision 2026-12-20, 
 F11);
 `available() -> bool` (ffmpeg found, looked up once); `frame(source, key, version, open_input)
 -> bytes | None` where `open_input()` returns a context manager yielding the input (a path or a
-URL), is called only once a grab slot is held, and may raise to refuse; `key` is the stable
+URL), is called only once a grab slot is held, and may raise to refuse; it is called again for
+each ffmpeg attempt, so the second attempt reads an input the source has just checked again, and
+a refusal then ends the grab without remembering a failure (owner decision 2026-12-20, phase 2
+review F1). ffmpeg reads only the input it is given: `-protocol_whitelist file` for a path,
+`http,tcp` for the loopback URL, and `-format_whitelist` naming the demuxers of the film types
+cast-tv lists (`mov,matroska,avi,mpegts,mpeg,mpegvideo,asf`), so a file that names further inputs
+(a playlist, a concat list) gives no frame (owner decision 2026-12-20, phase 2 review F2); `key` is the stable
 identity inside the source (never written in clear: the filename is
 `sha256(source, key, version)`); `clear(source)` bumps the source's generation, forgets its
 remembered failures and deletes its folder under the cache lock, and reports `frames_not_cleared`
@@ -151,7 +157,8 @@ remembered failures and deletes its folder under the cache lock, and reports `fr
 `generation(source)` and `frame(..., generation=)`: a caller that read the generation before its
 own source check gets `None`, and leaves nothing, once a `clear()` moved it on. Requests for one
 film share one grab and its result, the frame itself even when the cache cannot keep it.
-`open_input`'s context may raise `InputBroke` on exit: a grab without a frame is then transient.
+`open_input`'s context may raise `InputBroke` on exit: a grab without a frame is then transient,
+and no second attempt runs on that input.
 `close()` (Quit, before the server stops) refuses new grabs and new ffmpeg starts, wakes waiting
 requests, kills the running ffmpeg and waits at most 2 s for it (owner decision 2026-12-20, phase 1
 review F2, F5, F10–F14). At most 2 ffmpeg processes at once, 30 s timeout. Failures are
@@ -278,7 +285,8 @@ Give Folders films the same frame, read from the checked file.
 grab slot is held; "Remove all folders" clears the Folders frames.
 
 **Contract**: the frame key is the normalised real path (hashed into the filename, never stored
-in clear); `open_input` raises when `_checked` refuses (removed root, swapped file);
+in clear); `open_input` raises when `_checked` refuses (removed root, swapped file), and runs
+before each ffmpeg attempt, the second one included (owner decision 2026-12-20, phase 2 review F1);
 `list()` calls `frames.note_film_listed()` when its page holds a film; `disconnect()` calls
 `frames.clear("folders")`; photos are unchanged. Each page's film tiles are made when the page is
 returned, not once in the folder snapshot, with `&r=<n>` from
@@ -313,8 +321,8 @@ file swapped for a link out, the file edited — no stale frame is served, plan 
 
 #### Manual Verification:
 
-- Fedora: in the cast-tv window's Folders tab, the owner adds `~/Nextcloud/Pictures/OM Workspace` and `~/OneDrive/Dokumenty/Videos` and opens a folder with films in each; every film tile turns into a frame; then the owner presses Remove all folders twice and Claude checks `~/.cache/cast-tv/frames/folders` is gone
-- Windows 11: in PowerShell `where.exe ffmpeg` prints that it finds nothing; in the cast-tv window the owner opens a Folders folder with films: the tiles keep the gradient and the Diagnostics panel shows one "Film thumbnails need ffmpeg" entry naming `winget install Gyan.FFmpeg`; the owner runs that in PowerShell, closes cast-tv with its close button and starts it again from a new PowerShell window; the same folder's film tiles show frames
+- Fedora: in the cast-tv window's Folders tab, the owner adds `~/Nextcloud/Pictures/OM Workspace` and `~/OneDrive/Dokumenty/Videos` and opens a folder with films in each; every film tile turns into a frame; then the owner presses Remove all folders twice and Claude checks `~/.cache/cast-tv/frames/folders` is gone (surface by owner decision 2026-12-20, phase 2 review F4) — surface: castlib/sources/folders.py, castlib/frames.py, castlib/app.py, castlib/api.py, castlib/ui/app.js, castlib/ui/index.html, castlib/ui/style.css
+- Windows 11: in PowerShell `where.exe ffmpeg` prints that it finds nothing; in the cast-tv window the owner opens a Folders folder with films: the tiles keep the gradient and the Diagnostics panel shows one "Film thumbnails need ffmpeg" entry naming `winget install Gyan.FFmpeg`; the owner runs that in PowerShell, closes cast-tv with its close button and starts it again from a new PowerShell window; the same folder's film tiles show frames (surface by owner decision 2026-12-20, phase 2 review F4) — surface: castlib/sources/folders.py, castlib/frames.py, castlib/app.py, castlib/api.py, castlib/ui/app.js, castlib/ui/index.html, castlib/ui/style.css
 
 ---
 
@@ -420,8 +428,8 @@ None: a new cache folder, created on first use.
 
 #### Automated
 
-- [x] 2.1 pyflakes is clean
-- [x] 2.2 The full test suite passes
+- [x] 2.1 pyflakes is clean — 5e2bf0e
+- [x] 2.2 The full test suite passes — 5e2bf0e
 
 #### Manual
 
