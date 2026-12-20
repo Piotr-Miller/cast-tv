@@ -132,7 +132,7 @@ without a server preview a frame.
 
 #### 1. Frame maker
 
-**File**: `castlib/frames.py`
+**Files**: `castlib/frames.py`, `castlib/errors.py` (errors.py added by owner decision 2026-12-20, manual row 2.4)
 
 **Intent**: Grab one frame with the system ffmpeg, keep it on disk, and report once when ffmpeg
 is missing or cannot decode.
@@ -176,7 +176,10 @@ first call reports `ffmpeg_missing` (plan review F4, F13).
 `report(CastError)` is called at most once per run per problem: `ffmpeg_missing` (hint: the
 install command for this system — Fedora `sudo dnf install ffmpeg` with RPM Fusion enabled,
 Windows `winget install Gyan.FFmpeg`) and `ffmpeg_cannot_decode` (stderr names a missing
-decoder).
+decoder). The command is the error's own `command` field (`CastError.command`, in `as_dict()`):
+Diagnostics shows it in a box with a Copy command button, and the hint refers to it instead of
+repeating it; a system with no single command (neither Windows nor Linux) gets none (owner
+decision 2026-12-20, manual row 2.4).
 
 #### 2. App wiring, the thumb route and the relay's byte count
 
@@ -324,7 +327,7 @@ file swapped for a link out, the file edited — no stale frame is served, plan 
 #### Manual Verification:
 
 - Fedora: in the cast-tv window's Folders tab, the owner adds `~/Nextcloud/Pictures/OM Workspace` and `~/OneDrive/Dokumenty/Videos` and opens a folder with films in each; every film tile turns into a frame; then the owner presses Remove all folders twice and Claude checks `~/.cache/cast-tv/frames/folders` is gone (surface by owner decision 2026-12-20, phase 2 review F4) — surface: castlib/sources/folders.py, castlib/frames.py, castlib/app.py, castlib/api.py, castlib/ui/app.js, castlib/ui/index.html, castlib/ui/style.css
-- Windows 11: in PowerShell `where.exe ffmpeg` prints that it finds nothing; in the cast-tv window the owner opens a Folders folder with films: the tiles keep the gradient and the Diagnostics panel shows one "Film thumbnails need ffmpeg" entry naming `winget install Gyan.FFmpeg`; the owner runs that in PowerShell, closes cast-tv with its close button and starts it again from a new PowerShell window; the same folder's film tiles show frames (surface by owner decision 2026-12-20, phase 2 review F4) — surface: castlib/sources/folders.py, castlib/frames.py, castlib/app.py, castlib/api.py, castlib/ui/app.js, castlib/ui/index.html, castlib/ui/style.css
+- Windows 11: in PowerShell `where.exe ffmpeg` prints that it finds nothing; in the cast-tv window the owner opens a Folders folder with films: the tiles keep the gradient and the Diagnostics panel shows one "Film thumbnails need ffmpeg" entry with `winget install Gyan.FFmpeg` in its own box and a Copy command button that copies it (owner decision 2026-12-20); the owner runs that in PowerShell, closes cast-tv with its close button and starts it again from a new PowerShell window; the same folder's film tiles show frames (surface by owner decision 2026-12-20, phase 2 review F4; errors.py added by owner decision 2026-12-20, row 2.4) — surface: castlib/sources/folders.py, castlib/frames.py, castlib/errors.py, castlib/app.py, castlib/api.py, castlib/ui/app.js, castlib/ui/index.html, castlib/ui/style.css
 
 ---
 

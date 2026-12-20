@@ -604,6 +604,12 @@
         <template x-if="e.hint && e.code !== 'tv_fetched_nothing' && e.code !== 'dts_audio'">
           <div class="hint" x-text="e.hint"></div>
         </template>
+        <template x-if="e.command">
+          <div>
+            <div class="cmd" x-text="e.command"></div>
+            <div class="actions"><button @click="copy(e.command)">Copy command</button></div>
+          </div>
+        </template>
       </div>
     </template>
   </div>

@@ -75,26 +75,30 @@ def shown(path: str) -> str:
     return os.path.join("\u2026", *os.path.normpath(path).split(os.sep)[-3:])   # a root of its own: its end only
 
 
-def install_hint(platform: str | None = None) -> str:
-    """How to get an ffmpeg that cast-tv finds, on this system."""
+def install_hint(platform: str | None = None) -> tuple[str, str | None]:
+    """How to get an ffmpeg that cast-tv finds, on this system: the hint and the command it refers to."""
     platform = platform or sys.platform
     if platform == "win32":
-        return "In PowerShell: winget install Gyan.FFmpeg. Then close cast-tv and start it again."
+        return ("In PowerShell, run this command to install ffmpeg. Then close cast-tv and start it again.",
+                "winget install Gyan.FFmpeg")
     if platform.startswith("linux"):
-        return ("On Fedora, enable RPM Fusion (rpmfusion.org), then: sudo dnf install ffmpeg. "
-                "Elsewhere, install ffmpeg from the system's packages. Then close cast-tv and start it again.")
-    return "Install ffmpeg, then close cast-tv and start it again."
+        return ("On Fedora, enable RPM Fusion (rpmfusion.org), then run this command. Elsewhere, install "
+                "ffmpeg from the system's packages. Then close cast-tv and start it again.",
+                "sudo dnf install ffmpeg")
+    return "Install ffmpeg, then close cast-tv and start it again.", None
 
 
-def decoder_hint(platform: str | None = None) -> str:
-    """How to get an ffmpeg with the decoders camera films need."""
+def decoder_hint(platform: str | None = None) -> tuple[str, str | None]:
+    """How to get an ffmpeg with the decoders camera films need: the hint and the command it refers to."""
     platform = platform or sys.platform
     if platform == "win32":
-        return "Install the full build: winget install Gyan.FFmpeg. Then close cast-tv and start it again."
+        return ("In PowerShell, run this command to install the full build of ffmpeg. Then close cast-tv "
+                "and start it again.", "winget install Gyan.FFmpeg")
     if platform.startswith("linux"):
-        return ("Fedora's ffmpeg-free cannot decode HEVC films: enable RPM Fusion (rpmfusion.org), then: "
-                "sudo dnf swap ffmpeg-free ffmpeg --allowerasing. Then close cast-tv and start it again.")
-    return "Install an ffmpeg build with this decoder, then close cast-tv and start it again."
+        return ("Fedora's ffmpeg-free cannot decode HEVC films: enable RPM Fusion (rpmfusion.org), then run "
+                "this command. Then close cast-tv and start it again.",
+                "sudo dnf swap ffmpeg-free ffmpeg --allowerasing")
+    return "Install an ffmpeg build with this decoder, then close cast-tv and start it again.", None
 
 
 def is_jpeg(data: bytes) -> bool:
@@ -179,9 +183,10 @@ class FrameMaker:
     def note_film_listed(self) -> None:
         """A listing holds a film that needs a frame: without ffmpeg, Diagnostics hears of it once."""
         if self._find() is None:
+            hint, command = install_hint(self._platform)
             self._report_once(CastError(
                 "ffmpeg_missing", "Film thumbnails need ffmpeg; it was not found on this computer, "
-                "so films keep their placeholder.", hint=install_hint(self._platform)))
+                "so films keep their placeholder.", hint=hint, command=command))
 
     def _report_once(self, err: CastError) -> None:
         with self._lock:
@@ -453,9 +458,10 @@ class FrameMaker:
         missing = DECODER_MISSING.search(err)
         if missing:
             codec = missing.group(1) or missing.group(2)
+            hint, command = decoder_hint(self._platform)
             self._report_once(CastError(
                 "ffmpeg_cannot_decode", "This computer's ffmpeg cannot decode some films (%s), "
-                "so their tiles keep the placeholder." % codec, hint=decoder_hint(self._platform)))
+                "so their tiles keep the placeholder." % codec, hint=hint, command=command))
             return None, FOR_RUN
         if any(s in err for s in UNREADABLE):
             return None, TRANSIENT

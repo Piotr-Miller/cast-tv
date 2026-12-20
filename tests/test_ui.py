@@ -340,6 +340,17 @@ def test_firewall_banner_follows_status():
     assert out["reads"] == [False, True, False]
 
 
+def test_diagnostics_entry_offers_its_command_to_copy():
+    """An error with a command shows it in its own box with a Copy command button (owner decision 2026-12-20)."""
+    html = _ui_text("index.html")
+    block = html[html.index('<template x-if="e.command">'):]
+    block = block[:block.index("</template>")]
+    assert 'class="cmd" x-text="e.command"' in block and '@click="copy(e.command)">Copy command<' in block
+    out = drive_ui([{"call": "copy", "args": ["winget install Gyan.FFmpeg"]}, {"read": "toast"}])
+    assert out["reads"] == ["Copied."]
+    assert out["copied"] == ["copy: winget install Gyan.FFmpeg"]
+
+
 def test_copy_works_without_the_clipboard_permission():
     """Row 3.9: in the cast-tv window navigator.clipboard never settles; execCommand copies inside the click."""
     out = drive_ui([

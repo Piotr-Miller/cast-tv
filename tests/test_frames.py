@@ -115,13 +115,17 @@ def test_no_ffmpeg_no_frame(tmp_path):
 
 
 def test_missing_ffmpeg_hint_names_the_install_command(tmp_path):
-    for platform, words in (("win32", "winget install Gyan.FFmpeg"), ("linux", "sudo dnf install ffmpeg"),
-                            ("darwin", "Install ffmpeg")):
+    for platform, words, command in (("win32", "In PowerShell, run this command", "winget install Gyan.FFmpeg"),
+                                     ("linux", "rpmfusion.org), then run this command", "sudo dnf install ffmpeg"),
+                                     ("darwin", "Install ffmpeg", None)):
         fm = maker(tmp_path, which=lambda name: None, platform=platform)
         fm.note_film_listed()
         fm.note_film_listed()
         assert [e.code for e in fm.reports] == ["ffmpeg_missing"]
-        assert fm.reports[0].message.startswith("Film thumbnails need ffmpeg") and words in fm.reports[0].hint
+        err = fm.reports[0]
+        assert err.message.startswith("Film thumbnails need ffmpeg") and words in err.hint
+        assert err.command == command and err.as_dict()["command"] == command   # Diagnostics: Copy command
+        assert command is None or command not in err.hint     # shown once, in its own box
     fm = maker(tmp_path)
     fm.note_film_listed()
     assert fm.reports == []                                   # found: nothing to say
@@ -274,7 +278,16 @@ def test_undecodable_reported_once(tmp_path):
     assert [e.code for e in fm.reports] == ["ffmpeg_cannot_decode"]
     err = fm.reports[0]
     assert "(hevc)" in err.message and URL not in err.message and "rpmfusion" in err.hint
+    assert err.command == "sudo dnf swap ffmpeg-free ffmpeg --allowerasing" and err.command not in err.hint
     assert err.source is None and err.item is None            # nothing of a film or a path in it
+
+
+def test_decoder_hint_names_the_command_for_each_system():
+    assert frames.decoder_hint("win32") == (
+        "In PowerShell, run this command to install the full build of ffmpeg. Then close cast-tv and start "
+        "it again.", "winget install Gyan.FFmpeg")
+    assert frames.decoder_hint("linux")[1] == "sudo dnf swap ffmpeg-free ffmpeg --allowerasing"
+    assert frames.decoder_hint("darwin")[1] is None
 
 
 def test_transient_failure_retried_after_expiry(tmp_path):
