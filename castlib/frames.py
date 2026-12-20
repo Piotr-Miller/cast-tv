@@ -43,9 +43,10 @@ STALE_TMP = 3600.0              # a half-written frame older than this is left o
 REAP = 2.0                      # seconds Quit waits for the ffmpeg processes it stopped
 SCALE = ("scale=w='min({0},iw)':h='min({0},ih)':force_original_aspect_ratio=decrease"
          ":force_divisible_by=2").format(FRAME_SIZE)
-# the demuxers ffmpeg may pick: the film containers cast-tv lists (mp4/m4v/mov, mkv/webm, avi, ts/m2ts,
-# mpg, wmv); never one that opens further inputs (ffconcat, HLS, DASH, image sequences)
-FORMATS = "mov,matroska,avi,mpegts,mpeg,mpegvideo,asf"
+# the demuxers ffmpeg may pick: the film types Folders lists (mp4/m4v/mov, mkv/webm, avi, ts/m2ts, mpg,
+# wmv; a raw MPEG-4 .m4v) and Nextcloud's video types (also 3gp, vob, flv, ogv); never one that opens
+# further inputs (ffconcat, HLS, DASH, image sequences)
+FORMATS = "mov,matroska,avi,mpegts,mpeg,mpegvideo,asf,m4v,flv,ogg"
 SOURCE_NAME = re.compile(r"[a-z0-9_-]{1,32}")
 DECODER_MISSING = re.compile(r"Decoder \(codec ([A-Za-z0-9_-]+)\) not found|[Nn]o decoder for codec ([A-Za-z0-9_-]+)")
 UNREADABLE = ("No such file or directory", "Permission denied", "Server returned", "Connection refused",

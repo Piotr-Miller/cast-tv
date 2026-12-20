@@ -25,3 +25,5 @@ Owner 2026-12-12: ffmpeg comes from the system (option a in research.md, Open Qu
 2026-12-20: owner decision — each ffmpeg attempt opens its input again, so the second attempt reads a file the source has just checked; plan.md Phase 1 Contract, Phase 2 Folders Contract (phase 2 review F1).
 2026-12-20: owner decision — ffmpeg reads only the given input: protocol whitelist (file, or http,tcp for the loopback URL) and a format whitelist of the listed film demuxers; plan.md Phase 1 Contract (phase 2 review F2).
 2026-12-20: owner decision — Manual rows 2.3 and 2.4 declare their surface (Folders, frame maker, app, API, UI files); plan.md Phase 2 Manual Verification (phase 2 review F4).
+2026-12-20: phase 2 re-review 2 triaged by the owner: F5 fixed, no further round for phase 2 (the full review after phase 3 covers it).
+2026-12-20: owner decision — the ffmpeg format list also allows m4v, flv and ogg (a raw .m4v; Nextcloud's .flv and .ogv); plan.md Phase 1 Contract (phase 2 review F5).

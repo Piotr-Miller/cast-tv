@@ -91,3 +91,41 @@
 | 2.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 863 passed and 14 skipped in 217.93 s |
 
 The [test workflow for 5e2bf0e](https://github.com/Piotr-Miller/cast-tv/actions/runs/50634335904) passed on Ubuntu and Windows with 870 passed and 7 skipped on each. All 48 Folders tests ran on Ubuntu, including the link-out refusal and queued/cached path checks.
+
+## Re-review 2 (2026-12-20)
+
+- **Scope**: Phase 2 (phases 1–3)
+- **Session**: fresh
+- **Base**: 5e2bf0e590935d40ff81417a13962e187102bfae (previous round)
+- **Head**: 07d8e28a3fccddb472d3a81ea19c26a18b907dd9
+- **Worktree**: excluded (clean at review start)
+- **Checks ran at**: 07d8e28a3fccddb472d3a81ea19c26a18b907dd9
+- **Manual acceptance**: 0 of 2 confirmed — pending: 2.3, 2.4
+- **Verdict**: NEEDS ATTENTION
+- **Findings**: 0 critical, 1 warning, 0 observations
+- **Closes**: F1, F3, F4
+- **Notes**: Bookkeeping in diff includes `change.md`, `plan.md`, and this report. For F1, each attempt opens its own input inside the held grab slot, source refusals leave no cached failure, and a broken upstream is transient without a second attempt. Nextcloud's per-attempt context releases its relay item. For F3, the slot probe gives the test a synchronization point after the initial file check. For F4, the shared acceptance script lists the declared production paths for both pending rows, including the frame maker and UI. F2's input restrictions apply to both attempts and passed the requested real-FFmpeg test, with a compatibility regression recorded below. Four of seven lessons directly applied to review and preflight. There is no configured mutation runner.
+
+### F5 — The format allowlist excludes valid films the app lists
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🔎 MEDIUM — real tradeoff that merits review
+- **Dimension**: Plan Adherence
+- **Location**: castlib/frames.py:48
+- **Detail**: F2's allowlist treats Folders' `.m4v` as a MOV-family container. A valid raw MPEG-4 `.m4v` uses a different demuxer. Nextcloud classifies any `video/*` MIME type as a film, so the same shared list also excludes ordinary self-contained videos such as FLV. With temporary FFmpeg 9.0.2, a generated raw `.m4v` decoded normally while the app's command rejected its format. A generated FLV had the same result over ordinary loopback HTTP. The requested real-FFmpeg test passes because its fixtures do not cover those two cases. [Folders extension table](../../../../castlib/media.py#L18) · [Nextcloud video classification](../../../../castlib/media.py#L118)
+- **Fix**: Reconcile the allowed self-contained demuxers with the actual Folders and Nextcloud listing rules. Keep the existing input restrictions and add a real-decoder regression for raw `.m4v` and the Nextcloud compatibility decision.
+  - Strength: Makes thumbnail support consistent with the formats each source presents.
+  - Tradeoff: Any broadened support needs to be limited to intentionally supported self-contained formats. An explicit narrower thumbnail policy would change which existing tiles offer previews.
+  - Confidence: HIGH — both exclusions were confirmed by the FFmpeg error and successful ordinary decoding of the same fixtures.
+  - Blind spot: The FLV check used a local HTTP fixture. The owner's actual Nextcloud library was not inspected.
+- **Decision**: FIXED — Fix, owner 2026-12-20 ("Rozszerz, bez rundy": no further round for phase 2; the full review after phase 3 covers it): `FORMATS` also allows `m4v` (a raw MPEG-4 `.m4v`), `flv` and `ogg` (Nextcloud's `.flv` and `.ogv`; its `.3gp` and `.vob` were already covered by `mov` and `mpeg`); all three are self-contained, so F2's restriction stands; any other type keeps the gradient. Demuxer names read from FFmpeg's sources (m4vdec.c, flvdec.c, ogg/demuxer.c). Tests `test_decoder_reads_only_the_given_input` (the five demuxers allowed) and `test_real_ffmpeg_frame` (a raw MPEG-4 `.m4v` and an FLV1 `.flv` give frames; not run here or in CI, which have no ffmpeg; an `.ogv` needs libtheora, which not every build has, so it is not generated). Siblings: castlib/media.py n/a (listing rules unchanged); reopened: none
+
+### Re-review verification
+
+| Row | Command | Result |
+|-----|---------|--------|
+| 2.1 | `.venv/Scripts/python.exe -m pyflakes castlib tests` | Exit 0, no output |
+| 2.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 867 passed and 15 skipped in 271.34 s on the standard PATH |
+| Requested check | `.venv/Scripts/python.exe -m pytest tests/test_frames.py::test_real_ffmpeg_frame -rs` | Exit 0, 1 passed in 4.70 s with temporary FFmpeg 9.0.2 Gyan Essentials |
+
+The [test workflow for 07d8e28](https://github.com/Piotr-Miller/cast-tv/actions/runs/50637700224) passed on Ubuntu and Windows with 875 passed and 7 skipped on each. The 50 Folders cases all ran on Ubuntu. The acceptance script exited 0 with rows 2.3 and 2.4 pending. Supplemental fixtures confirmed that MP4 over loopback HTTP and local WebM and M2TS still yield JPEGs, along with the two compatibility failures above. The temporary FFmpeg copy was removed after verification.
