@@ -439,7 +439,7 @@ None: a new cache folder, created on first use.
 #### Manual
 
 - [ ] 2.3 Fedora: Folders film tiles show frames; Remove all folders empties them
-- [ ] 2.4 Windows 11: Diagnostics entry without ffmpeg; frames after winget install
+- [x] 2.4 Windows 11: Diagnostics entry without ffmpeg; frames after winget install — accepted at 376de7f0a2dcfb96385010272868555576fa7a89
 
 ### Phase 3: Documents
 
