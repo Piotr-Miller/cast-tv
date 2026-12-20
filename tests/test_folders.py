@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
@@ -601,3 +604,225 @@ def test_unreadable_folder_is_an_error_not_a_crash(cfg, tree):
         assert e.value.code == "folder_unreadable"
     finally:
         os.chmod(locked, 0o755)
+
+
+# ------------------------------------------------------------- film frames (S-19)
+
+def _framed(tmp_path, run, **kwargs):
+    """A Folders source with a frame maker that 'finds' ffmpeg and runs ``run`` instead of it."""
+    from castlib.frames import FrameMaker
+    src = FoldersSource()
+    reports = []
+    src.frames = FrameMaker(str(tmp_path / "cache"), reports.append, which=lambda name: "/usr/bin/ffmpeg",
+                            run=run, **kwargs)
+    src.frames.reports = reports
+    return src
+
+
+def _input_of(cmd):
+    return cmd[cmd.index("-i") + 1]
+
+
+def _film(src, rid, name="clip.mp4", page=None):
+    return next(e for e in src.list(rid, page).items if e.name == name)
+
+
+def _frames_dir(tmp_path):
+    return tmp_path / "cache" / "frames" / "folders"
+
+
+def test_film_frame_from_checked_path(cfg, tree):
+    from tests.test_frames import FRAME, Runner
+    media, _ = tree
+    run = Runner()
+    src = _framed(cfg, run)
+    src.connect({"path": str(media)})
+    film = _film(src, _rid(src, media))
+    st = os.stat(media / "clip.mp4")
+    assert film.thumb == "/api/sources/folders/thumb/%s?v=%d-%d" % (film.id, st.st_mtime_ns, st.st_size)
+    assert src.thumb_bytes(film.id) == (FRAME, "image/jpeg")
+    assert [_input_of(c) for c in run.cmds] == [os.path.realpath(media / "clip.mp4")]
+    assert src.thumb_bytes(film.id) == (FRAME, "image/jpeg") and len(run.cmds) == 1   # from the disk cache
+    names = os.listdir(_frames_dir(cfg))
+    assert len(names) == 1 and "clip" not in names[0]                                   # the path is never in clear
+    photo = next(e for e in src.list(_rid(src, media)).items if e.name == "Beach.JPG")
+    data, _ = src.thumb_bytes(photo.id)
+    assert data != FRAME and len(run.cmds) == 1                                          # photos are unchanged
+
+
+def test_film_without_ffmpeg_keeps_placeholder(app, tree):
+    """The app fixture's frame maker finds no ffmpeg: no frame URL, one Diagnostics entry over repeated listings."""
+    media, _ = tree
+    src = app.sources["folders"]
+    src.connect({"path": str(media)})
+    rid = _rid(src, media)
+    src.list(rid + "/Empty")
+    assert app.errors.list() == []                            # no film listed: nothing to say
+    for _ in range(3):
+        film = _film(src, rid)
+        assert film.thumb is None                             # the gradient; the frame is never asked for
+        assert src.thumb_bytes(film.id) is None
+    assert [e["code"] for e in app.errors.list()] == ["ffmpeg_missing"]
+    assert app.errors.list()[0]["message"].startswith("Film thumbnails need ffmpeg")
+
+
+def test_film_link_out_gets_no_frame(cfg, tree):
+    from tests.test_frames import Runner
+    media, outside = tree
+    run = Runner()
+    src = _framed(cfg, run)
+    src.connect({"path": str(media)})
+    film = _film(src, _rid(src, media))
+    os.remove(media / "clip.mp4")
+    _symlink(outside / "secret.mp4", media / "clip.mp4")
+    assert src.thumb_bytes(film.id) is None and run.cmds == []
+
+
+def test_film_frame_refused_from_lan(app, tree, monkeypatch):
+    from tests.conftest import use_frames
+    from tests.test_frames import Runner
+    media, _ = tree
+    run = Runner()
+    use_frames(app, run=run)
+    lan = _Lan(monkeypatch)
+    _, _, film = _cast_folder_film(app, media)
+    assert film["thumb"]
+    lan.on = True
+    status, _, d = _json(app.base_url, "GET", film["thumb"])
+    assert status == 403 and d["error"]["code"] == "forbidden_host_only" and run.cmds == []
+
+
+@pytest.mark.parametrize("change", ["swap", "root_removed"])
+def test_queued_grab_rechecks_the_file(cfg, tree, change):
+    """The file changes while its grab waits for a slot: no frame, and ffmpeg never reads it (plan review F2, F6)."""
+    from castlib import frames
+    from tests.test_frames import FRAME, Runner
+    media, outside = tree
+    if change == "swap":
+        _symlink(outside / "secret.mp4", cfg / "probe.mp4")   # skip before any thread waits, not mid-way
+    for name in ("b1.mp4", "b2.mp4"):
+        (media / name).write_bytes(b"\0" * 40)
+    release = threading.Event()
+    target = os.path.realpath(media / "clip.mp4")
+
+    def answer(cmd):
+        if _input_of(cmd) != target:
+            release.wait(10)                                  # two grabs hold both slots
+        return subprocess.CompletedProcess(cmd, 0, FRAME, b"")
+    run = Runner(answer)
+    src = _framed(cfg, run)
+    src.connect({"path": str(media)})
+    rid = _rid(src, media)
+    blockers = [threading.Thread(target=src.thumb_bytes, args=(_film(src, rid, n).id,)) for n in ("b1.mp4", "b2.mp4")]
+    for t in blockers:
+        t.start()
+    wait_for(lambda: len(run.cmds) == frames.SLOTS)
+    result = []
+    film = _film(src, rid)
+    waiter = threading.Thread(target=lambda: result.append(src.thumb_bytes(film.id)))
+    waiter.start()
+    time.sleep(0.2)                                           # checked, it now waits for a slot
+    if change == "swap":
+        os.remove(media / "clip.mp4")
+        _symlink(outside / "secret.mp4", media / "clip.mp4")
+    else:
+        src.remove({"root": rid})
+    release.set()
+    for t in blockers + [waiter]:
+        t.join(10)
+    assert result == [None]
+    assert target not in [_input_of(c) for c in run.cmds] and len(run.cmds) == frames.SLOTS
+
+
+@pytest.mark.parametrize("change", ["root_removed", "swap", "edited"])
+def test_cached_frame_rechecked(cfg, tree, change):
+    """A frame already cached is served only for the file as it was (plan review F9)."""
+    from tests.test_frames import FRAME, Runner
+    media, outside = tree
+    second = b"\xff\xd8\xff\xe0second\xff\xd9"
+    answers = [FRAME, second]
+    run = Runner(lambda cmd: subprocess.CompletedProcess(cmd, 0, answers.pop(0), b""))
+    src = _framed(cfg, run)
+    src.connect({"path": str(media)})
+    rid = _rid(src, media)
+    film = _film(src, rid)
+    assert src.thumb_bytes(film.id) == (FRAME, "image/jpeg")
+    path = media / "clip.mp4"
+    if change == "root_removed":
+        src.remove({"root": rid})
+        assert src.thumb_bytes(film.id) is None
+    elif change == "swap":
+        os.remove(path)
+        _symlink(outside / "secret.mp4", path)
+        assert src.thumb_bytes(film.id) is None
+    else:
+        st = os.stat(path)
+        path.write_bytes(b"\1" * 300)                         # the same size: only the mtime tells
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1000))
+        assert _film(src, rid).thumb != film.thumb            # a new URL for the new version
+        assert src.thumb_bytes(film.id) == (second, "image/jpeg")
+    assert len(run.cmds) == (2 if change == "edited" else 1)
+
+
+def test_remove_all_clears_frames(cfg, tree):
+    from tests.test_frames import FRAME, Runner
+    media, _ = tree
+    src = _framed(cfg, Runner())
+    src.connect({"path": str(media)})
+    assert src.thumb_bytes(_film(src, _rid(src, media)).id) == (FRAME, "image/jpeg")
+    assert _frames_dir(cfg).is_dir()
+    src.disconnect()
+    assert not _frames_dir(cfg).exists() and src.frames.reports == []
+
+
+def test_remove_all_between_check_and_grab(cfg, tree, monkeypatch):
+    """S-19 review F10: a request checked just before Remove all folders neither grabs nor remembers a failure."""
+    from tests.test_frames import FRAME, Runner
+    media, _ = tree
+    run = Runner(lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)))
+    src = _framed(cfg, run)
+    src.connect({"path": str(media)})
+    film = _film(src, _rid(src, media))
+    real_checked = src._checked
+    hit = []
+
+    def checked_then_remove_all(token):
+        found = real_checked(token)
+        if not hit:                                           # the check passed; then the owner removes and re-adds
+            hit.append(True)
+            src.disconnect()
+            src.connect({"path": str(media)})
+        return found
+    monkeypatch.setattr(src, "_checked", checked_then_remove_all)
+    assert src.thumb_bytes(film.id) is None
+    assert hit and run.cmds == []                             # no grab for the request from before
+    monkeypatch.setattr(src, "_checked", real_checked)
+    run.answer = lambda cmd: subprocess.CompletedProcess(cmd, 0, FRAME, b"")
+    film = _film(src, _rid(src, media))
+    assert src.thumb_bytes(film.id) == (FRAME, "image/jpeg") and len(run.cmds) == 1   # nothing left suppressed it
+
+
+def test_expired_failure_changes_the_url_on_a_later_page(cfg, tmp_path, monkeypatch):
+    """Review F7: tiles are made per page, so a continuation page from an older snapshot carries ``&r=``."""
+    from castlib import frames
+    from castlib.sources import folders
+    from tests.test_frames import FRAME, Clock, Runner
+    monkeypatch.setattr(folders, "PAGE_SIZE", 2)
+    media = tmp_path / "Paged"
+    media.mkdir()
+    for name in ("a.mp4", "b.mp4", "c.mp4"):
+        (media / name).write_bytes(b"\0" * 30)
+    clock = Clock()
+    answers = [lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30))]
+    run = Runner(lambda cmd: answers.pop(0)(cmd) if answers else subprocess.CompletedProcess(cmd, 0, FRAME, b""))
+    src = _framed(cfg, run, clock=clock)
+    src.connect({"path": str(media)})
+    rid = _rid(src, media)
+    first = src.list(rid)                                     # the snapshot: page 1 (a, b), next "2"
+    late = _film(src, rid, "c.mp4", first.next)
+    assert src.thumb_bytes(late.id) is None and len(run.cmds) == 1   # timed out
+    assert _film(src, rid, "c.mp4", first.next).thumb == late.thumb  # still remembered: the same URL
+    clock.now += frames.RETRY_AFTER + 1
+    again = _film(src, rid, "c.mp4", first.next)              # the same snapshot's later page
+    assert again.thumb == late.thumb + "&r=1"
+    assert src.thumb_bytes(again.id) == (FRAME, "image/jpeg") and len(run.cmds) == 2

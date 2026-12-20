@@ -13,10 +13,15 @@ HMAC of the file's real path under a key made for this run, so the same file
 keeps its id across refreshes and under overlapping roots, and no id carries
 a path. Every lookup joins the relative path to its root, resolves symlinks,
 and refuses anything whose real path is not the root or below it.
+
+A film's tile shows a frame the app's frame maker grabs with the system's
+ffmpeg (``castlib.frames``, S-19), from the file's real path checked again once
+a grab slot is held; without ffmpeg the tile keeps its placeholder.
 """
 from __future__ import annotations
 
 import collections
+import contextlib
 import hashlib
 import hmac
 import io
@@ -91,9 +96,15 @@ def _bad_rel(rel: str) -> bool:
     return any(seg in ("", ".", "..") for seg in rel.split("/"))
 
 
+def _frame_key(real: str) -> str:
+    """A film's identity for its frame: the normalised real path (the frame maker hashes it, never stores it)."""
+    return os.path.normcase(real)
+
+
 class FoldersSource:
     name = NAME
     host_only = True
+    frames = None                           # the app's FrameMaker: film tiles get a frame cast-tv makes
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -199,6 +210,8 @@ class FoldersSource:
             self._save([])
             self._roots = []
             self._forget_cached()
+        if self.frames is not None:
+            self.frames.clear(NAME)          # last: a thumb request checked before this grabs nothing
 
     # ------------------------------------------------------------ listing
     def _locate(self, path: str) -> tuple[dict, str, str]:
@@ -245,15 +258,24 @@ class FoldersSource:
             token = self._token(target)
             with self._lock:
                 self._files[token] = (target, cast[0], cast[1])
-            thumb = None
-            if cast[0] == "photo":              # the version in the URL: an edited photo is fetched again
-                thumb = "/api/sources/%s/thumb/%s?v=%s" % (NAME, token, _version(st).replace(":", "-"))
-            files.append(Entry(source=NAME, id=token, name=e.name, kind=cast[0], size=st.st_size,
-                               date=time.strftime("%Y-%m-%d", time.localtime(st.st_mtime)), mime=cast[1],
-                               thumb=thumb))
+            files.append(_File(token=token, name=e.name, kind=cast[0], mime=cast[1], size=st.st_size,
+                               mtime=st.st_mtime, version=_version(st), real=target))
         folders.sort(key=lambda f: f[0].casefold())
         files.sort(key=lambda f: f.name.casefold())
         return [Folder(id=fid, name=name) for name, fid in folders], files
+
+    def _entry(self, f: "_File") -> Entry:
+        """A file's tile, made when its page is returned: a frame URL carries the retry round as it is now."""
+        thumb = None
+        if f.kind == "photo":                   # the version in the URL: an edited photo is fetched again
+            thumb = "/api/sources/%s/thumb/%s?v=%s" % (NAME, f.token, f.version.replace(":", "-"))
+        elif self.frames is not None and self.frames.available():
+            thumb = "/api/sources/%s/thumb/%s?v=%s" % (NAME, f.token, f.version.replace(":", "-"))
+            rounds = self.frames.retry_round(NAME, _frame_key(f.real), f.version)
+            if rounds:                          # a grab that timed out may be tried again: a new URL
+                thumb += "&r=%d" % rounds
+        return Entry(source=NAME, id=f.token, name=f.name, kind=f.kind, size=f.size,
+                     date=time.strftime("%Y-%m-%d", time.localtime(f.mtime)), mime=f.mime, thumb=thumb)
 
     def _crumbs(self, root: dict, rel: str) -> list:
         crumbs = [dict(ROOT_CRUMB), {"id": root["id"], "name": root["name"]}]
@@ -286,8 +308,12 @@ class FoldersSource:
         folders, files = snap               # one ordered list, folders first, paged as a whole
         end = offset + PAGE_SIZE
         nxt = str(end) if end < len(folders) + len(files) else None
-        return Listing(items=files[max(0, offset - len(folders)):max(0, end - len(folders))],
-                       folders=folders[offset:end], next=nxt, crumbs=self._crumbs(root, rel))
+        # each page's tiles are made now: a film whose failed grab expired since
+        # the snapshot gets its new URL on a later page too
+        chunk = [self._entry(f) for f in files[max(0, offset - len(folders)):max(0, end - len(folders))]]
+        if self.frames is not None and any(e.kind == "video" for e in chunk):
+            self.frames.note_film_listed()  # without ffmpeg, Diagnostics says once how to get it
+        return Listing(items=chunk, folders=folders[offset:end], next=nxt, crumbs=self._crumbs(root, rel))
 
     # ------------------------------------------------------------- casting
     def _checked(self, token: str):
@@ -322,12 +348,42 @@ class FoldersSource:
     def thumb(self, source_id: str):
         return None                         # thumbnails come as bytes: thumb_bytes
 
+    @contextlib.contextmanager
+    def _film_input(self, source_id: str, real: str, version: str):
+        """The film's real path for ffmpeg, checked again now that a grab slot is held.
+
+        Refuses (``NotMedia``) when its folder was removed, the file swapped for a
+        link out, or it changed since the frame's version was read.
+        """
+        now, kind, _, st = self._checked(source_id)
+        if kind != "video" or now != real or _version(st) != version:
+            raise NotMedia("not_found", "%s changed." % os.path.basename(real), source=NAME, item=source_id)
+        yield now
+
     def thumb_bytes(self, source_id: str) -> tuple[bytes, str] | None:
-        """A JPEG of at most ``THUMB_SIZE`` px for a photo; ``None`` for a film or a photo that fails."""
+        """A JPEG of at most ``THUMB_SIZE`` px: a photo's, or a film's frame; ``None`` when there is none.
+
+        A film's frame comes from the frame maker, cached or grabbed from the
+        real path: the file is checked here, so a cached frame is served only
+        for a file still in an added folder, unswapped and at the version the
+        frame was made of, and checked again once a grab slot is held.
+        """
+        frames = self.frames
+        # the maker's generation before this source's own check: Remove all
+        # folders after the check moves it on (disconnect() clears the frames
+        # last), so a request checked before it neither grabs nor leaves a failure
+        frames_gen = frames.generation(NAME) if frames is not None else None
         try:
             real, kind, _, st = self._checked(source_id)
         except NotMedia:
             return None
+        if kind == "video":
+            if frames is None:
+                return None
+            version = _version(st)
+            data = frames.frame(NAME, _frame_key(real), version, lambda: self._film_input(source_id, real, version),
+                                generation=frames_gen)
+            return (data, "image/jpeg") if data is not None else None
         if kind != "photo":
             return None
         key = (source_id, _version(st))         # an edited photo at the same path is made again
@@ -352,3 +408,12 @@ class FoldersSource:
             while len(self._thumbs) > THUMB_CACHE:
                 self._thumbs.popitem(last=False)
         return data, "image/jpeg"
+
+
+class _File:
+    """A listed file as the folder snapshot keeps it; its tile is made per page (``FoldersSource._entry``)."""
+    __slots__ = ("token", "name", "kind", "mime", "size", "mtime", "version", "real")
+
+    def __init__(self, token, name, kind, mime, size, mtime, version, real):
+        self.token, self.name, self.kind, self.mime = token, name, kind, mime
+        self.size, self.mtime, self.version, self.real = size, mtime, version, real

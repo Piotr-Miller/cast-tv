@@ -420,8 +420,8 @@ None: a new cache folder, created on first use.
 
 #### Automated
 
-- [ ] 2.1 pyflakes is clean
-- [ ] 2.2 The full test suite passes
+- [x] 2.1 pyflakes is clean
+- [x] 2.2 The full test suite passes
 
 #### Manual
 
