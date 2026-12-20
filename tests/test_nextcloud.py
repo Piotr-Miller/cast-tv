@@ -1538,3 +1538,56 @@ def test_quit_stops_frames(app, fake):
     maker = use_frames(app, run=run)
     app.close()
     assert maker.frame("nextcloud", "k", "v", lambda: contextlib.nullcontext("x")) is None and run.calls == []
+
+
+def test_disconnect_between_check_and_grab(app, fake, monkeypatch):
+    """S-19 review F10: a thumb request whose source check passed just before Disconnect neither grabs nor remembers."""
+    from castlib.items import MediaItem
+    from tests.conftest import use_frames
+    from tests.test_frames import Runner
+    run = Runner(lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)))
+    use_frames(app, run=run)
+    src = _signed_in_app(app, fake)
+    thumb = _listed(app)["103"]["thumb"]
+    hit = []
+
+    def item_then_disconnect(*a, **k):                        # the item is made after the source's check
+        if not hit:
+            hit.append(True)
+            src.disconnect()
+        return MediaItem(*a, **k)
+    monkeypatch.setattr(nextcloud, "MediaItem", item_then_disconnect)
+    request(app.base_url, "GET", thumb)
+    assert hit and run.calls == []                            # no grab for the old sign-in
+    monkeypatch.setattr(nextcloud, "MediaItem", MediaItem)
+    _sign_in(src, fake)
+    run.answer = lambda cmd: subprocess.CompletedProcess(cmd, 0, FRAME, b"")
+    status, _, body, _ = request(app.base_url, "GET", _listed(app)["103"]["thumb"])
+    assert status == 200 and body == FRAME and len(run.calls) == 1   # nothing left over suppressed it
+
+
+def test_broken_transfer_is_retried_later(app, fake):
+    """S-19 review F13: the relay's upstream broke during the grab: no frame now, a new URL after the expiry."""
+    from castlib import frames
+    from tests.conftest import use_frames
+    from tests.test_frames import Clock
+    clock = Clock()
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        if len(calls) > 2:
+            return subprocess.CompletedProcess(cmd, 0, FRAME, b"")
+        for item in app.registry.items():
+            item.upstream_broke = True                       # what the relay sets when Nextcloud breaks off
+        return subprocess.CompletedProcess(cmd, 1, b"", b"[mov,mp4] moov atom not found")
+    use_frames(app, run=run, clock=clock)
+    _signed_in_app(app, fake)
+    first = _listed(app)["103"]["thumb"]
+    status, _, _, _ = request(app.base_url, "GET", first)
+    assert status == 404 and len(calls) == 2
+    clock.now += frames.RETRY_AFTER + 1
+    again = _listed(app)["103"]["thumb"]
+    assert again == first + "&r=1"                            # transient, not remembered for the run
+    status, _, body, _ = request(app.base_url, "GET", again)
+    assert status == 200 and body == FRAME

@@ -634,6 +634,10 @@ class NextcloudSource:
         frames, media_url_for = self.frames, self.media_url_for
         if frames is None or media_url_for is None:
             return None
+        # the maker's generation before this source's own check: a Disconnect
+        # after the check moves it on (disconnect() clears the frames last),
+        # so a request from the old sign-in neither grabs nor leaves a failure
+        frames_gen = frames.generation(NAME)
         record, _, gen = self._credential()
         rec = self._file(source_id)
         with self._lock:
@@ -642,7 +646,8 @@ class NextcloudSource:
             return None
         item = MediaItem(kind="video", title=rec["name"], mime=rec["mime"], source=NAME, source_id=source_id,
                          version=_version(rec), resolve=self._fresh(rec["path"], gen), size=rec["size"])
-        data = frames.frame(NAME, _frame_key(record, source_id), _version(rec), lambda: media_url_for(item))
+        data = frames.frame(NAME, _frame_key(record, source_id), _version(rec), lambda: media_url_for(item),
+                            generation=frames_gen)
         return (data, "image/jpeg") if data is not None else None
 
     def thumb(self, source_id: str) -> Upstream | None:

@@ -148,3 +148,110 @@
 | 1.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 829 passed, 11 skipped in 270.29 s |
 | 1.3 | `.venv/Scripts/python.exe -m pytest tests/test_frames.py -rs` | Exit 0, 13 passed and 1 skipped on the standard PATH. Rerun with temporary FFmpeg 9.0.2, exit 0 and 14 passed in 4.88 s |
 | 1.4 | `node --check castlib/ui/app.js` | Exit 0, no output |
+
+## Re-review 2 (2026-12-20)
+
+- **Scope**: Phase 1 (phases 1–3)
+- **Session**: fresh
+- **Base**: 1e7228955bd50182cdf3b6895a5d76d7e25ac2d8 (previous round)
+- **Head**: 086c22d70d08c7d19c21dd74e6fcf47750b048c3
+- **Worktree**: excluded (clean at review start)
+- **Checks ran at**: 086c22d70d08c7d19c21dd74e6fcf47750b048c3
+- **Manual acceptance**: 0 of 2 confirmed — pending: 1.5, 1.6
+- **Verdict**: NEEDS ATTENTION
+- **Findings**: 0 critical, 5 warnings, 2 observations
+- **Closes**: F7, F8
+- **Notes**: Bookkeeping in diff includes `change.md`, `plan.md`, `follow-ups/review-fixes.md` and this report under the change folder. The owner decisions on F1 and multi-process F2 stand. F7 is covered by the returned continuation page receiving a new retry URL after expiry while preserving list order. F8 seeds an older frame and checks eviction right after the two concurrent writes. Four of seven lessons directly applied to review and preflight. Mutation testing was skipped because the repository configures no runner.
+
+### F9 — A failed tile image stays visible despite its hidden flag
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Safety & Quality
+- **Location**: castlib/ui/style.css:155
+- **Detail**: F4 removed the page-wide failure map and correctly resets the element on a URL change. The replacement uses the native `hidden` property, but the tile stylesheet applies `display: block` to the image. With the actual template, JavaScript and stylesheet in headless Chrome, an error set `hidden=true` while the computed display stayed `block`. A new URL correctly cleared the flag. The unit test only sees the flag, so the broken image can still cover the intended placeholder.
+- **Fix**: Add a tile-scoped rule that hides images with the `hidden` attribute and verify computed display through a failed image and URL retry in both tile templates.
+- **Decision**: FIXED — Fix, owner 2026-12-20: `castlib/ui/style.css` hides `.tile .thumb img[hidden]` (its specificity beats the tile's `display: block`). Test: `test_failed_tile_shows_again_with_a_new_url` checks the rule; the computed display in the desktop window is seen at manual row 1.5. Siblings: both tile templates (session strip, folder list) sit in `.tile .thumb`, so one rule covers both; reopened: none
+
+### F10 — Shared grabs publish an inconsistent result
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🔎 MEDIUM — real tradeoff that merits review
+- **Dimension**: Safety & Quality
+- **Location**: castlib/frames.py:318
+- **Detail**: F5 now coalesces duplicate requests and prevents a grab started before `clear()` from remembering a late failure. Waiters, however, wake and reread the cache. With a synthetic cache write denial, one grab served the JPEG to the leader and no image to its waiter. The reread can also pick up a newer generation's cache entry. At the source boundary, an old Nextcloud request paused after its source-generation check can enter the maker after Disconnect, join the new maker generation with its old resolver, and suppress fresh work with a failure. The source check is at `castlib/sources/nextcloud.py:640`, before the maker captures its own generation.
+- **Fix**: Publish the grab result in the pending entry, validate generation for each waiter, and bind the Nextcloud source generation to the grab before joining pending work. Cover both write denial and a Disconnect that happens between the source's check and entry to the maker.
+  - Strength: Shares the actual output even with an unwritable cache and keeps stale work out of a new connection.
+  - Tradeoff: Carries a JPEG in memory until its pending callers finish, and requires a defined source-to-maker generation handoff.
+  - Confidence: HIGH — the write-denial case was reproduced. The generation cases follow from separate checks and the unguarded waiter reread.
+  - Blind spot: The generation interleavings were reviewed statically.
+- **Decision**: FIXED — Fix, owner 2026-12-20: a shared grab keeps its result (the frame itself) in the pending entry, and each waiter gets it only while the generation is unchanged; `frame(..., generation=)` refuses a generation a `clear()` moved on, and Nextcloud's `thumb_bytes` reads `frames.generation()` before its own source check. Tests `test_shared_grab_gives_the_frame_without_a_cache`, `test_stale_generation_refused`, `test_disconnect_between_check_and_grab` (failed on 086c22d); siblings: castlib/sources/folders.py n/a now (no frames before Phase 2) — queued in follow-ups/review-fixes.md and plan.md Phase 2; reopened: none
+
+### F11 — A grab can launch FFmpeg after shutdown
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🔎 MEDIUM — real tradeoff that merits review
+- **Dimension**: Safety & Quality
+- **Location**: castlib/frames.py:388
+- **Detail**: F6 stops registered children and wires the maker into App shutdown. Process creation still precedes the closed check and registration. An input context paused past `close()` reached one `Popen` call in a controlled test with a fake process. For a registered child, shutdown signals the kill and leaves reaping to the daemon request thread. A non-timeout exception in `communicate()` can also untrack the child before it is stopped.
+- **Fix**: Synchronize process launch and registration with shutdown, reject launches after closure, and keep ownership through termination and bounded reaping on normal, timeout, and error paths.
+  - Strength: Addresses both the late spawn and incomplete child cleanup.
+  - Tradeoff: Must preserve the existing quit deadline on Windows and Linux when a child or the OS is slow to exit.
+  - Confidence: HIGH for the late create call. The native child test covers a process already registered when Quit starts.
+  - Blind spot: An orphan after native app exit was not reproduced.
+- **Decision**: FIXED — Fix, owner 2026-12-20: `_run_tracked` starts and registers ffmpeg under one lock and refuses after `close()`; any error while waiting kills the process and reaps it (2 s) before it leaves the set; `close()` waits at most 2 s for the processes it killed. Tests `test_no_ffmpeg_starts_after_close`, `test_failed_wait_still_stops_the_process`, `test_own_ffmpeg_runs_and_close_stops_it` (reaped before `close()` returns, nothing starts after); siblings: none (`castlib/frames.py` runs the only ffmpeg); reopened: none
+
+### F12 — A denied directory lookup can still suppress the purge warning
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Safety & Quality
+- **Location**: castlib/frames.py:270
+- **Detail**: The local part of F2 now reports files left in a directory that can still be inspected. `rmtree(ignore_errors=True)` discards the original cause, then `os.path.exists()` also returns false when lookup is denied. A permission failure can therefore still leave JPEGs while Disconnect reports no cleanup problem. A mocked denied lookup confirmed the false result.
+- **Fix**: Treat only confirmed absence as a successful purge, report other filesystem failures while completing Disconnect, and cover a denied directory lookup.
+- **Decision**: FIXED — Fix, owner 2026-12-20: only `FileNotFoundError` from `os.lstat` counts as purged; any other error reports `frames_not_cleared`. Test: the denied-lookup case in `test_frames_left_behind_are_reported`; siblings: none (one purge path); reopened: none
+
+### F13 — Transport failures without a length still rely on FFmpeg error text
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🔎 MEDIUM — real tradeoff that merits review
+- **Dimension**: Plan Adherence
+- **Location**: castlib/relay.py:121
+- **Detail**: F3 now closes short responses with a promised length. All three framing regressions passed, and the frame test verifies transient handling of the supplied truncation message. An upstream chunked stream can instead raise on read after the relay sent a response framed by connection close. The upstream framing is lost and FFmpeg can see ordinary EOF or a generic demux error. If neither attempt emits a recognized transport message, the five-minute retry can still become a run-long failure.
+- **Fix**: Communicate a known upstream read failure to the active grab, and cover a lengthless interrupted response through to retry after expiry.
+  - Strength: Keeps the transport decision at the boundary that observed the failure.
+  - Tradeoff: Requires request-scoped state without changing the existing behavior for TV playback.
+  - Confidence: MED — the missing transport signal is visible in the reviewed path.
+  - Blind spot: An FFmpeg demux result for an interrupted chunked stream was not measured.
+- **Decision**: FIXED — Fix, owner 2026-12-20: the relay marks `item.upstream_broke` when an upstream read fails (a cut chunked answer, now with its partial bytes passed on; a reset; a timeout) or ends short of the promised length, the client still being there; `app.frame_url` raises `frames.InputBroke`, and a grab without a frame is then transient whatever ffmpeg printed. Tests `test_cut_chunked_upstream_is_marked`, the flag in `test_upstream_that_breaks_off_ends_the_response`, `test_broken_input_is_transient`, `test_broken_transfer_is_retried_later` (failed on 086c22d); siblings: castlib/sources/folders.py n/a (ffmpeg reads the local file itself, no relay); TV playback only gains the flag; reopened: none
+
+### F14 — The purge warning sends the host cache path to connected clients
+
+- **Severity**: 👁️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Safety & Quality
+- **Location**: castlib/frames.py:274
+- **Detail**: The new F2 warning puts the absolute host cache path in a hint. The Diagnostics response passes this hint to LAN clients because the error carries no host-only source and LAN redaction branches on source at `castlib/api.py:60`. The path may include the desktop account name. Phase 2 will reuse the same cleanup warning for the host-only Folders source.
+- **Fix**: Keep the absolute path in desktop Diagnostics and send a path-free cleanup message to remote clients.
+- **Decision**: FIXED — Fix, owner 2026-12-20: the hint names the folder without the account's path (`%LOCALAPPDATA%\…` or `~/…`, `frames.shown`), the same for the desktop and LAN clients. Test `test_hint_path_hides_the_account`; siblings: none (no other frames hint carries a path; Folders errors are host-only and redacted anyway); reopened: none
+
+### F15 — The Phase 1 plan still describes the replaced UI and runner contracts
+
+- **Severity**: 👁️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision with a narrow fix
+- **Dimension**: Plan Adherence
+- **Location**: context/changes/s19-film-thumbnails/plan.md:169
+- **Detail**: The owner approved image-local failure state and an app-owned FFmpeg runner. Phase 1 still calls for the page-wide failed-URL map, tests for `thumbHidden`, and the default `subprocess.run` injection. These descriptions now conflict with the approved changes and can mislead readers of the next phase.
+- **Fix**: Record the approved behavior in the Phase 1 contracts and test description when resolving the related code findings. Preserve the Progress row titles.
+- **Decision**: FIXED — Fix, owner 2026-12-20: plan.md Phase 1 contracts (the maker, the UI failure state, the relay, the UI test) describe the approved behaviour, marked as owner decisions; Progress titles unchanged. Siblings: none; reopened: none
+
+### Re-review verification
+
+| Row | Command | Result |
+|-----|---------|--------|
+| 1.1 | `.venv/Scripts/python.exe -m pyflakes castlib tests` | Exit 0, no output |
+| 1.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 840 passed and 11 skipped in 199.03 s |
+| 1.3 | `.venv/Scripts/python.exe -m pytest tests/test_frames.py -rs` | Exit 0, 19 passed and 1 skipped on the standard PATH. The same check with temporary FFmpeg 9.0.2 exited 0 with 20 passed in 6.57 s |
+| 1.4 | `node --check castlib/ui/app.js` | Exit 0, no output |
+
+The acceptance script exited 0. Fedora rows 1.5 and 1.6 are pending. A focused relay, Nextcloud and UI run exited 0 with six selected cases passing. The headless Chrome probe exercised the actual tile markup, bundled Alpine, and stylesheet, and did not verify the native desktop WebView.

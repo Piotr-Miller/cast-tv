@@ -137,13 +137,24 @@ without a server preview a frame.
 **Intent**: Grab one frame with the system ffmpeg, keep it on disk, and report once when ffmpeg
 is missing or cannot decode.
 
-**Contract**: `FrameMaker(cache_root, report, which=shutil.which, run=subprocess.run)`;
+**Contract**: `FrameMaker(cache_root, report, which=shutil.which, run=None)`: without `run` the
+maker starts ffmpeg itself (`Popen`, known from its start until it has ended) so that `close()`
+can stop it; tests pass a `subprocess.run` stand-in (owner decision 2026-12-20, phase 1 review F6,
+F11);
 `available() -> bool` (ffmpeg found, looked up once); `frame(source, key, version, open_input)
 -> bytes | None` where `open_input()` returns a context manager yielding the input (a path or a
 URL), is called only once a grab slot is held, and may raise to refuse; `key` is the stable
 identity inside the source (never written in clear: the filename is
-`sha256(source, key, version)`); `clear(source)` bumps the source's generation and deletes its
-folder under the cache lock. At most 2 ffmpeg processes at once, 30 s timeout. Failures are
+`sha256(source, key, version)`); `clear(source)` bumps the source's generation, forgets its
+remembered failures and deletes its folder under the cache lock, and reports `frames_not_cleared`
+(the folder named without the account's path) unless the folder is confirmed gone.
+`generation(source)` and `frame(..., generation=)`: a caller that read the generation before its
+own source check gets `None`, and leaves nothing, once a `clear()` moved it on. Requests for one
+film share one grab and its result, the frame itself even when the cache cannot keep it.
+`open_input`'s context may raise `InputBroke` on exit: a grab without a frame is then transient.
+`close()` (Quit, before the server stops) refuses new grabs and new ffmpeg starts, wakes waiting
+requests, kills the running ffmpeg and waits at most 2 s for it (owner decision 2026-12-20, phase 1
+review F2, F5, F10–F14). At most 2 ffmpeg processes at once, 30 s timeout. Failures are
 classified: a film ffmpeg read but could not turn into a frame (both attempts, or a missing
 decoder) is remembered for the run; a timeout, an unreadable input or a relay/network error is
 remembered for 5 minutes, then tried again (plan review F5). `retry_round(source, key, version)`
@@ -169,13 +180,18 @@ to the sources that make frames, and let the thumb route fall back to `thumb()` 
 **Contract**: `app.frames`; `src.frames = app.frames` for Nextcloud and Folders, plus
 `src.media_url_for` (a callable that registers a `MediaItem` with `debug` set from `app.debug`,
 yields `http://127.0.0.1:<port>/m/<token>/<id>`, and removes it on exit) for Nextcloud (plan
-review F11). The tile images' failure state moves into `castlib/ui/app.js`: a set of failed thumbnail
-URLs, `thumbFailed(url)` and `thumbHidden(url)`; in `castlib/ui/index.html` both tile `<img>`
-elements use `@error="thumbFailed(it.thumb)"` and `x-show="!thumbHidden(it.thumb)"` instead of
-`$el.hidden`, so a tile whose URL changed (`&r=` after the expiry) shows again (F10, F15). `_thumb`:
+review F11). A failed tile image hides that element only, as before S-19: both tile `<img>`
+elements in `castlib/ui/index.html` use `@error="thumbFailed($el, it.thumb)"` and
+`x-effect="thumbRetry($el, it.thumb)"`, which shows the element again when its URL changes (`&r=`
+after the expiry; F10, F15); `castlib/ui/style.css` hides `.tile .thumb img[hidden]`, which its
+`display: block` otherwise undid (owner decision 2026-12-20, phase 1 review F4, F9, replacing the
+page-wide failed-URL map). `_thumb`:
 `thumb_bytes` first; if it returns `None`, `thumb()`; if that is `None`, 404. The relay, in
 debug mode (`-d`), ends each transfer's log line with the bytes actually written to the client,
-so row 1.5 can read what one frame cost (plan review F7).
+so row 1.5 can read what one frame cost (plan review F7). When its upstream ends before the length
+promised to the client, or fails mid-way, the relay closes the connection and sets
+`item.upstream_broke`; `app.frame_url` then raises `frames.InputBroke` (owner decision 2026-12-20,
+phase 1 review F3, F13).
 
 #### 3. Nextcloud films
 
@@ -213,10 +229,11 @@ timeout or a missing decoder), `test_transient_failure_retried_after_expiry`,
 `test_relay_logs_bytes_written` (an app started with debug logs the byte count of a frame
 grab; without debug it logs nothing), `test_server_preview_films_give_no_hint` (a listing of
 server-preview films only, and a mixed one), `test_expired_failure_changes_the_url`,
-`test_failed_tile_shows_again_with_a_new_url` (UI driver: a failed thumbnail hides its tile;
-reopening the folder after the expiry gives the item a new `&r=` URL, which is shown; the old
-URL stays hidden; plus a check that both tile templates in `index.html` use `thumbFailed` and
-`thumbHidden`, plan review F15), and
+`test_failed_tile_shows_again_with_a_new_url` (UI driver with probe elements: a failed image
+hides; the same element given a new `&r=` URL shows again; the unchanged URL stays hidden; plus
+checks that both tile templates in `index.html` use `thumbFailed($el, …)` and
+`thumbRetry($el, …)` and that `style.css` hides `img[hidden]`; plan review F15, phase 1 review
+F4, F9), and
 `test_real_ffmpeg_frame`: fixtures made by ffmpeg in `tmp_path` whose keyframes differ in colour
 (red from 0 s, green from 2 s, blue from 4 s, keyframes forced at 0, 2 and 4 s; the same film
 with its timestamps starting at 10 s; a 3 s red film
@@ -266,7 +283,9 @@ in clear); `open_input` raises when `_checked` refuses (removed root, swapped fi
 `frames.clear("folders")`; photos are unchanged. Each page's film tiles are made when the page is
 returned, not once in the folder snapshot, with `&r=<n>` from
 `frames.retry_round("folders", key, version)` when it is above 0, as Nextcloud does (owner
-decision 2026-12-20, phase 1 review F7; `follow-ups/review-fixes.md`).
+decision 2026-12-20, phase 1 review F7; `follow-ups/review-fixes.md`). `thumb_bytes` reads
+`frames.generation("folders")` before its own checks and passes it to `frame(..., generation=)`
+(owner decision 2026-12-20, phase 1 review F10).
 
 #### 2. Tests
 

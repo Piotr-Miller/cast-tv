@@ -75,6 +75,15 @@ class _StubHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if spec.get("chunked_cut"):             # a chunked answer cut after its first chunk: no closing chunk
+            self.send_response(200)
+            self.send_header("Content-Type", spec["ctype"] or "video/mp4")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            if body:
+                self.wfile.write(b"%x\r\n%s\r\n" % (100, data[:100]))
+            self.close_connection = True
+            return
         rng = self.headers.get("Range")
         if rng and spec["honour_range"]:
             a, b = rng.replace("bytes=", "").split("-")
@@ -107,13 +116,14 @@ def upstream():
     """``upstream(body, honour_range=True, ctype=..., statuses={path: code}, cut=n)`` -> stub server.
 
     ``cut`` sends only the first ``n`` bytes of an answer, then closes: an upstream that broke off.
+    ``chunked_cut=True`` answers chunked and closes after a first chunk of 100 bytes.
     """
     servers = []
 
-    def make(body=b"", honour_range=True, ctype="video/mp4", statuses=None, cut=None):
+    def make(body=b"", honour_range=True, ctype="video/mp4", statuses=None, cut=None, chunked_cut=False):
         srv = StubUpstream(("127.0.0.1", 0), _StubHandler)
         srv.spec = {"body": body, "honour_range": honour_range, "ctype": ctype,
-                    "statuses": statuses or {}, "cut": cut}
+                    "statuses": statuses or {}, "cut": cut, "chunked_cut": chunked_cut}
         srv.requests = []
         srv.base = "http://127.0.0.1:%d" % srv.server_address[1]
         threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},

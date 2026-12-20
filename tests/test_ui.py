@@ -1040,6 +1040,8 @@ def test_failed_tile_shows_again_with_a_new_url():
     html = _ui_text("index.html")
     assert html.count('@error="thumbFailed($el, it.thumb)"') == 2 and html.count('x-effect="thumbRetry($el, it.thumb)"') == 2
     assert "thumbHidden" not in html and "failedThumbs" not in _ui_text("app.js")
+    # review F9: the tile's own display: block must not undo the hidden attribute
+    assert ".tile .thumb img[hidden] { display: none; }" in _ui_text("style.css")
     old = "/api/sources/nextcloud/thumb/103?v=e103"
     new = old + "&r=1"
     probes = {"same": {}, "new": {}, "fine": {}, "new_failed": {}}

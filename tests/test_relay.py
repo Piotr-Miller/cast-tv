@@ -122,5 +122,18 @@ def test_upstream_that_breaks_off_ends_the_response(server, upstream, rng, honou
     with pytest.raises(http.client.IncompleteRead):
         request(base, "GET", "/m/%s/%s" % (srv.media_token, item.id), {"Range": rng} if rng else {})
     assert time.monotonic() - started < 3                  # the request helper itself waits 5 s
-    status, _, body, _ = request(base, "GET", "/m/%s/%s" % (srv.media_token, item.id), {"Range": "bytes=0-49"})
+    assert item.upstream_broke is True                     # a frame grab learns of it (review F13)
+    whole = _relayed(srv, lambda: Upstream(up.base + "/clip"))
+    status, _, body, _ = request(base, "GET", "/m/%s/%s" % (srv.media_token, whole.id), {"Range": "bytes=0-49"})
     assert status == 206 and body == BODY[:50]             # a whole answer keeps working
+    assert whole.upstream_broke is False
+
+
+def test_cut_chunked_upstream_is_marked(server, upstream):
+    """S-19 review F13: an upstream without a length that breaks off marks the item, though the client sees a plain end."""
+    srv, base = server
+    up = upstream(BODY, chunked_cut=True)
+    item = _relayed(srv, lambda: Upstream(up.base + "/clip"))
+    status, headers, body, _ = request(base, "GET", "/m/%s/%s" % (srv.media_token, item.id))
+    assert status == 200 and "Content-Length" not in headers and body == BODY[:100]
+    assert item.upstream_broke is True

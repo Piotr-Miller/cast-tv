@@ -40,6 +40,7 @@ RETRY_AFTER = 300.0             # seconds a timeout or an unreadable input is re
 MEMORY = 10000                  # failures and retry rounds remembered, oldest forgotten first
 OUTPUT_LIMIT = 8 * 1024 * 1024  # a frame larger than this is not a frame
 STALE_TMP = 3600.0              # a half-written frame older than this is left over from a crash
+REAP = 2.0                      # seconds Quit waits for the ffmpeg processes it stopped
 SCALE = ("scale=w='min({0},iw)':h='min({0},ih)':force_original_aspect_ratio=decrease"
          ":force_divisible_by=2").format(FRAME_SIZE)
 SOURCE_NAME = re.compile(r"[a-z0-9_-]{1,32}")
@@ -49,6 +50,24 @@ UNREADABLE = ("No such file or directory", "Permission denied", "Server returned
               "Network is unreachable", "Operation timed out",
               "Stream ends prematurely", "Chunked encoding ended")   # the relay's upstream broke off
 TRANSIENT, FOR_RUN, RETRY = "transient", "run", "retry"
+
+
+class InputBroke(Exception):
+    """Raised by ``open_input()``'s context on exit: the transfer to ffmpeg failed on the source's side.
+
+    A grab that gave no frame then counts as a transient failure, tried again
+    after ``RETRY_AFTER``, whatever ffmpeg printed about its cut-off input.
+    """
+
+
+def shown(path: str) -> str:
+    """``path`` without the account's name: ``%LOCALAPPDATA%\\…`` or ``~/…`` (a hint also reaches LAN clients)."""
+    for base, name in ((os.environ.get("LOCALAPPDATA"), "%LOCALAPPDATA%"), (os.path.expanduser("~"), "~")):
+        if base and base != "~":
+            base = base.rstrip("\\/")
+            if os.path.normcase(path).startswith(os.path.normcase(base) + os.sep):
+                return name + path[len(base):]
+    return path
 
 
 def install_hint(platform: str | None = None) -> str:
@@ -128,7 +147,8 @@ class FrameMaker:
         self._failed: collections.OrderedDict[tuple, float] = collections.OrderedDict()   # key -> retry at
         self._rounds: collections.OrderedDict[tuple, int] = collections.OrderedDict()
         self._reported: set[str] = set()
-        self._pending: dict[tuple, threading.Event] = {}   # (key, generation) -> set when its grab ends
+        self._pending: dict[tuple, _Shared] = {}   # (key, generation) -> the grab requests share
+        self._proc_lock = threading.Lock()         # starting an ffmpeg and close(): one at a time
         self._procs: set[subprocess.Popen] = set()
         self._closed = False
 
@@ -181,6 +201,11 @@ class FrameMaker:
         self._failed.move_to_end(k)
         while len(self._failed) > MEMORY:
             self._failed.popitem(last=False)
+
+    def generation(self, source: str) -> int:
+        """The source's generation: ``frame(..., generation=)`` refuses once ``clear(source)`` moved it on."""
+        with self._lock:
+            return self._gens.get(source, 0)
 
     def retry_round(self, source: str, key: str, version: str) -> int:
         """0 at first; one more each time a retryable failure of this film expires (``&r=`` in a thumb URL)."""
@@ -268,34 +293,50 @@ class FrameMaker:
                 for k in [k for k in self._failed if k[0] == source]:
                     del self._failed[k]               # what was forgotten failed for the account that went
             shutil.rmtree(folder, ignore_errors=True)
-            left = os.path.exists(folder)
+            try:
+                os.lstat(folder)
+                left = True
+            except FileNotFoundError:
+                left = False                          # gone: the only proof of a purge
+            except OSError:
+                left = True                           # cannot even look: count it as left behind
         if left:
             try:
                 self._report(CastError(
                     "frames_not_cleared", "Some film thumbnails cast-tv kept could not be deleted.",
                     hint="Close cast-tv, then delete the folder %s. cast-tv makes them again when they are needed."
-                    % folder))
+                    % shown(folder)))
             except Exception:
                 pass
 
     def close(self) -> None:
-        """Quit: refuse new grabs, wake requests waiting for one, and stop the ffmpeg processes still running."""
+        """Quit: refuse new grabs, wake requests waiting for one, stop the ffmpeg processes and wait ``REAP`` s for them."""
         with self._lock:
             self._closed = True
-            procs = list(self._procs)
             waiting = list(self._pending.values())
+        for shared in waiting:
+            shared.event.set()                        # their result stays None
+        with self._proc_lock:                         # a start under way ends first; later ones are refused
+            procs = list(self._procs)
         for proc in procs:
             _kill(proc)
-        for event in waiting:
-            event.set()
+        deadline = time.monotonic() + REAP
+        for proc in procs:
+            try:
+                proc.wait(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                pass
 
     # ---------------------------------------------------------- the frame
-    def frame(self, source: str, key: str, version: str, open_input) -> bytes | None:
+    def frame(self, source: str, key: str, version: str, open_input, generation: int | None = None) -> bytes | None:
         """The film's frame as JPEG bytes, from the disk cache or made now; ``None`` when there is none.
 
         ``open_input()`` is called only once a grab slot is held and returns a
         context manager yielding the input (a path or a URL); it may raise to
-        refuse, which gives ``None`` and is not remembered.
+        refuse, which gives ``None`` and is not remembered, or raise
+        ``InputBroke`` on exit, which makes a grab without a frame transient.
+        ``generation`` is ``generation(source)`` as the caller saw it before its
+        own checks: a ``clear(source)`` since then gives ``None``, nothing kept.
         """
         ffmpeg = self._find()
         if ffmpeg is None:
@@ -307,23 +348,28 @@ class FrameMaker:
             return hit
         with self._lock:
             self._expire(k)
-            if self._closed or k in self._failed:
-                return None
             gen = self._gens.get(source, 0)
+            if self._closed or k in self._failed or (generation is not None and generation != gen):
+                return None
             pending = (k, gen)
-            event = self._pending.get(pending)
-            leader = event is None
+            shared = self._pending.get(pending)
+            leader = shared is None
             if leader:
-                event = self._pending[pending] = threading.Event()
+                shared = self._pending[pending] = _Shared()
         if not leader:
-            event.wait()                              # another request makes this frame: its result is ours
-            return self._read(path)
+            shared.event.wait()                       # another request makes this frame: its result is ours
+            with self._lock:
+                current = self._gens.get(source, 0) == gen and not self._closed
+            return shared.data if current else None
+        data = None
         try:
-            return self._make(k, gen, path, ffmpeg, open_input)
+            data = self._make(k, gen, path, ffmpeg, open_input)
+            return data
         finally:
             with self._lock:
                 self._pending.pop(pending, None)
-            event.set()                               # after the frame or the failure is kept
+                shared.data = data                    # the frame itself, kept on disk or not
+            shared.event.set()
 
     def _make(self, k: tuple, gen: int, path: str, ffmpeg: str, open_input) -> bytes | None:
         source = k[0]
@@ -334,9 +380,13 @@ class FrameMaker:
             with self._lock:
                 if self._closed or k in self._failed or self._gens.get(source, 0) != gen:
                     return None
+            data = failure = None
             try:
                 with open_input() as src:
                     data, failure = self._grab(ffmpeg, src)
+            except InputBroke:
+                if data is None:
+                    failure = TRANSIENT               # the transfer broke: whatever ffmpeg made of it
             except Exception:
                 return None
         with self._cache_lock:
@@ -387,25 +437,34 @@ class FrameMaker:
 
     def _run_tracked(self, cmd: list[str], *, stdin, capture_output: bool, timeout: float,
                      creationflags: int = 0) -> subprocess.CompletedProcess:
-        """``subprocess.run`` that ``close()`` can stop: the process is known while it runs."""
-        proc = subprocess.Popen(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                creationflags=creationflags)
-        with self._lock:
+        """``subprocess.run`` that ``close()`` can stop: known from its start until it has ended."""
+        with self._proc_lock:
+            if self._closed:
+                raise OSError("cast-tv is closing")    # no ffmpeg starts after Quit
+            proc = subprocess.Popen(cmd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    creationflags=creationflags)
             self._procs.add(proc)
-            closed = self._closed
         try:
-            if closed:
-                _kill(proc)                           # Quit came while it started
+            out, err = proc.communicate(timeout=timeout)
+        except BaseException:
+            _kill(proc)                               # a timeout, or anything else: it does not outlive the call
             try:
-                out, err = proc.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                _kill(proc)
-                proc.communicate()
-                raise
+                proc.communicate(timeout=REAP)
+            except Exception:
+                pass
+            raise
         finally:
-            with self._lock:
+            with self._proc_lock:
                 self._procs.discard(proc)
         return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+class _Shared:
+    """One grab the requests for a film share: set once the frame (or ``None``) is known."""
+
+    def __init__(self):
+        self.event = threading.Event()
+        self.data: bytes | None = None
 
 
 def _kill(proc: subprocess.Popen) -> None:
