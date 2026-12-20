@@ -266,3 +266,12 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
   into Notepad was the command.
 - **With ffmpeg:** cast-tv closed with its close button and started from a new PowerShell window
   with the usual `Path`; the same folder's film tiles showed frames. The owner: "ok".
+
+### Row 3.2 — 2026-12-20, read on GitHub (PR #131) from the Windows 11 laptop, commit 13487ba
+
+- **Material:** README.md: the ffmpeg line in the install section, the Folders paragraph's pointer,
+  the *Film thumbnails* section (install on Fedora and Windows, the Diagnostics entry with its
+  Copy command button, what is read, retries, the film types that get a frame, the frames cache),
+  the frames row in "Where files live" and the Limitations line; `context/foundation/prd.md`:
+  FR-014 (Nextcloud films), FR-016 (Folders films) and the dependencies line.
+- **Seen:** the owner read them and answered "ok"; nothing to change.
