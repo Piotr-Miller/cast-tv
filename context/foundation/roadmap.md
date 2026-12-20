@@ -3,7 +3,7 @@ project: cast-tv
 version: 1
 status: active
 created: 2026-09-19
-updated: 2026-12-19
+updated: 2026-12-20
 prd_version: 1
 main_goal: personal-use-then-share
 top_blocker: time
@@ -51,7 +51,7 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-16 | s16-faster-start | start the release file faster (and smaller, if it can be), especially on Linux | S-12 | NFR platforms | done |
 | S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
 | S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | done |
-| S-19 | (not opened) | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | proposed |
+| S-19 | s19-film-thumbnails | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | in-progress |
 
 ## Streams
 
@@ -277,7 +277,9 @@ plan. The ideas under each are starting points, not findings.
 ### S-19: Film thumbnails made by cast-tv
 
 - **Phase:** phase:post-mvp
-- **Status:** proposed
+- **Change:** `context/changes/s19-film-thumbnails/`
+- **Change ID:** s19-film-thumbnails
+- **Status:** in-progress
 - **Prerequisites:** S-17; **PRD:** FR-014. Folders films (S-18) get the same frame.
 - **Owner's words (2026-11-25):** "miniaturki filmów mov z cast-tv nie mają podglądu" ("the MOV
   films' thumbnails in cast-tv have no preview"); the owner chose a separate change, with cast-tv
@@ -289,8 +291,10 @@ plan. The ideas under each are starting points, not findings.
 - **Ideas:** grab one frame with a local `ffmpeg` reading the film through cast-tv's own media
   address (the media token on the command line, never the app password), cache it with the
   listing, keep the placeholder when ffmpeg is missing (the release does not carry it).
-- **To find out:** how many bytes a frame costs for an OM MOV (its index sits at the end), the
-  time per tile, and whether to make them only for visible tiles.
+- **To find out:** how many bytes a frame costs for an OM MOV (its index sits at the start of
+  the file, not the end: `s19-film-thumbnails/research.md`, Measurements; the bytes over the real
+  server are plan row 1.5), the time per tile (about 1.5 s for a 4K HEVC frame on the laptop),
+  and whether to make them only for visible tiles (not done: two at a time, kept on disk).
 
 ## Open Roadmap Questions
 
