@@ -28,3 +28,5 @@ Owner 2026-12-12: ffmpeg comes from the system (option a in research.md, Open Qu
 2026-12-20: phase 2 re-review 2 triaged by the owner: F5 fixed, no further round for phase 2 (the full review after phase 3 covers it).
 2026-12-20: owner decision — the ffmpeg format list also allows m4v, flv and ogg (a raw .m4v; Nextcloud's .flv and .ogv); plan.md Phase 1 Contract (phase 2 review F5).
 2026-12-20: full review (reviews/impl-review-a9b695d.md) APPROVED; its one observation F1 fixed by the owner's decision (the README names 3GP and VOB).
+2026-12-20: owner decision — the ffmpeg install command is easy to copy: a Diagnostics entry with a command (`CastError.command`) shows it in its own box with a Copy command button; plan.md Phase 1 Frame maker, Phase 2 Manual Verification row 2.4.
+2026-12-20: row 2.4 seen by the owner at 6884577, all as expected (research.md Acceptance notes); the Copy command button changes its surface, so 2.4 is confirmed again at the new revision before it is ticked.

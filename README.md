@@ -263,7 +263,7 @@ none. Install it, then close cast-tv and start it again (it looks for `ffmpeg` o
   from a new PowerShell window, which sees the path the install added.
 
 Without `ffmpeg`, film tiles keep their placeholder and the Diagnostics panel says once how to
-install it; an `ffmpeg` that cannot decode a film's codec is named there once too. A Nextcloud
+install it, with the command and a **Copy command** button; an `ffmpeg` that cannot decode a film's codec is named there once too. A Nextcloud
 film is read through cast-tv's own address on this computer, so `ffmpeg` never sees the app
 password; it reads part of the film, not the whole file. Two films are read at a time.
 A film `ffmpeg` cannot turn into a frame keeps its placeholder until cast-tv restarts; one that

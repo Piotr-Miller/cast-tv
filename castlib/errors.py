@@ -10,21 +10,26 @@ import time
 
 
 class CastError(Exception):
-    """A user-facing failure: a short ``code`` for the API, a ``message`` for people."""
+    """A user-facing failure: a short ``code`` for the API, a ``message`` for people.
+
+    ``command``, when set, is the one command that fixes it: Diagnostics shows it with a
+    Copy command button, and the ``hint`` refers to it instead of repeating it.
+    """
 
     def __init__(self, code: str, message: str, hint: str | None = None,
-                 source: str | None = None, item: str | None = None):
+                 source: str | None = None, item: str | None = None, command: str | None = None):
         super().__init__(message)
         self.code = code
         self.message = message
         self.hint = hint
         self.source = source
         self.item = item
+        self.command = command
         self.at = time.time()
 
     def as_dict(self) -> dict:
         return {"code": self.code, "message": self.message, "hint": self.hint,
-                "source": self.source, "item": self.item, "at": self.at}
+                "source": self.source, "item": self.item, "command": self.command, "at": self.at}
 
     def __str__(self) -> str:
         return self.message

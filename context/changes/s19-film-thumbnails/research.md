@@ -230,3 +230,27 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
      ffmpeg is on the path. The winget build's decode of the OM HEVC MOV is still open; plan row
      2.4 covers it.
 7. **Roadmap fix**: the S-19 block says the OM MOV index is at the end; it is at the start.
+
+## Acceptance notes
+
+### Row 2.4 — 2026-12-20, the owner's Windows 11 Pro laptop (the owner's own profile), commit 6884577
+
+- **Before:** `where.exe ffmpeg` printed `INFO: Could not find files for the given pattern(s).`
+  (Claude, the same day); no cast-tv was running.
+- **Without ffmpeg:** the owner started this branch's cast-tv from PowerShell
+  (`.venv\Scripts\python -m castlib`) and, in the cast-tv window's Folders tab, opened a folder of
+  their own films (MP4/MOV). The film tiles kept the gradient; the Diagnostics panel held exactly
+  one "Film thumbnails need ffmpeg" entry naming `winget install Gyan.FFmpeg`.
+- **Install:** the owner closed cast-tv with its close button and ran `winget install Gyan.FFmpeg` in
+  PowerShell. It installed FFmpeg 9.1 (`9.1-full_build-www.gyan.dev`) under
+  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_…\ffmpeg-9.1-full_build\bin`, which it added
+  to the user's `Path`.
+- **With ffmpeg:** started again from a new PowerShell window, the same folder's film tiles showed
+  frames. The owner: "all ok".
+- **Asked for:** the command should be easy to copy. Owner decision: the entry shows the command in
+  its own box with a Copy command button. This changes the row's surface (`castlib/frames.py`,
+  `castlib/ui/index.html`, `castlib/errors.py`), so the row is confirmed again at the new revision
+  before it is ticked.
+- **Real ffmpeg test:** with that `bin` folder first on `PATH`, `tests/test_frames.py::
+  test_real_ffmpeg_frame` passed (every container in it, `.m4v` and `.flv` included), and the full
+  suite gave 870 passed, 14 skipped.
