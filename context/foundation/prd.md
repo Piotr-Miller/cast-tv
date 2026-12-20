@@ -140,8 +140,11 @@ or create cloud projects.
 - FR-014: Nextcloud browses the account's files by folder after a Login Flow v2 sign-in in the
   browser (any device, the phone included; nothing copied), which gives cast-tv its own app
   password; HTTPS servers only, one server and one account at a time. Photos and videos are
-  listed, photos with the server's preview (HEIC included), videos with a placeholder unless the
-  server's admin enabled film previews; each tile shows the file's last-modified date, not a capture date. Films are
+  listed, photos with the server's preview (HEIC included), videos with the server's preview when
+  its admin enabled film previews, otherwise with a frame cast-tv grabs with the computer's own
+  ffmpeg (the first keyframe at or after 1 s, kept on disk up to 100 MB; a placeholder and one
+  Diagnostics entry when ffmpeg is missing; `s19-film-thumbnails`); each tile shows the file's
+  last-modified date, not a capture date. Films are
   downloaded whole before casting, like Google Photos' originals: relayed over the laptop's Wi-Fi,
   a 134 Mbit/s camera film stalled (2026-11-25). A password revoked on the server turns the tab
   expired over the last list (`s17-nextcloud`, 2026-11-24).
@@ -154,8 +157,9 @@ or create cloud projects.
   browsable through its whole subfolder tree, and nothing outside an added folder is reachable.
   The tab, its list and every Folders cast answer only this computer (the window or
   `localhost`); a phone sees no Folders tab and, while a Folders cast or slideshow plays, only
-  the names and kinds of its items. Photos show thumbnails, HEIC included; films a placeholder
-  until S-19. The added folders persist in `folders.json` in the config dir
+  the names and kinds of its items. Photos show thumbnails, HEIC included; films a frame cast-tv
+  grabs with the computer's own ffmpeg from the checked file, as FR-014 (a placeholder without
+  ffmpeg; `s19-film-thumbnails`). The added folders persist in `folders.json` in the config dir
   (`s18-local-folder`, 2026-12-11).
 
 ### Casting
@@ -178,7 +182,8 @@ or create cloud projects.
   (owner, 2026-10-18).
 - **No transcoding, no TV app**; the process stays in the foreground while it streams.
 - **Dependencies:** standard library plus pillow, pillow-heif, ifaddr, platformdirs, defusedxml
-  (Nextcloud's WebDAV answers, S-17); no web
+  (Nextcloud's WebDAV answers, S-17); ffmpeg is optional and external, found on PATH and never
+  shipped: it makes film tiles' frames (S-19), and without it they keep a placeholder; no web
   framework, no frontend build step. The optional `window` extra (pywebview, with PySide6 on
   Linux) draws the cast-tv window; the release always carries it (S-12, 2026-10-18).
 - **Latency:** a 20-megapixel HEIC reaches the TV in about 6 s from the click (README).

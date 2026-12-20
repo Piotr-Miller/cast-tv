@@ -68,7 +68,8 @@ pipx install --force "cast-tv[window] @ git+https://github.com/Piotr-Miller/cast
 
 Dependencies come with it: `pillow` and `pillow-heif` (photo conversion), `ifaddr` (discovery on
 every network interface), `platformdirs` (config paths). `ffprobe` is optional and only used to
-warn about audio codecs the TV cannot decode; on Windows it is a manual download.
+warn about audio codecs the TV cannot decode; on Windows it is a manual download. `ffmpeg` is
+optional too: with it, film tiles show a frame of the film (see *Film thumbnails* below).
 
 From a checkout, for development:
 
@@ -209,10 +210,11 @@ time: to switch, press **Disconnect**, then type the other address.
 
 cast-tv gets an **app password** of its own, stored as `nextcloud.json` in the config directory
 (below) and sent only to the address you typed. The whole account is browsable by folder; only
-photos and videos are listed. Photo tiles carry the server's preview, HEIC included; films usually
-show a placeholder, since Nextcloud makes film previews only when its admin enabled them. Each tile
-shows the file's **last-modified date** on the server (the tooltip says so), which is not always
-the day it was taken.
+photos and videos are listed. Photo tiles carry the server's preview, HEIC included. A film tile
+carries the server's preview when its admin enabled film previews; otherwise it shows a frame
+cast-tv makes itself when `ffmpeg` is installed, and a placeholder when it is not (see *Film
+thumbnails* below). Each tile shows the file's **last-modified date** on the server (the tooltip
+says so), which is not always the day it was taken.
 
 A **film is downloaded before casting** (the tile shows `downloading N%`), then the TV reads it
 from this computer's disk and the remote seeks as usual. Relayed straight from the server, a camera
@@ -235,7 +237,8 @@ Films and photos from folders on this computer's disk. In the Folders tab, press
 folder…** (in the cast-tv window; it opens the system folder dialog) or type a folder's full path
 and press **Add**. Each added folder is a tile; open it to browse its whole tree of subfolders.
 Only photos and films cast-tv can send are listed; hidden files and folders are skipped. Photo
-tiles carry a thumbnail, HEIC included; films show a placeholder for now.
+tiles carry a thumbnail, HEIC included; film tiles show a frame of the film when `ffmpeg` is
+installed, a placeholder when it is not (see *Film thumbnails* below).
 
 The tab and everything in it work **only on this computer**: a phone opening the UI has no
 Folders tab (see *Exposure* above). Nothing outside an added folder can be reached, not even
@@ -245,6 +248,33 @@ The list of added folders is `folders.json` in the config directory (below). **R
 folder's tile (press it twice) takes that folder off the list, and **Remove all folders** at the
 top of the list empties it; neither touches the files on disk. A folder that has gone missing (an
 unplugged drive) keeps its tile, marked *not found*.
+
+### Film thumbnails
+
+A Folders film, and a Nextcloud film the server has no preview for, shows a **frame of the film**
+on its tile: the first keyframe at or after 1 s into it (a shorter film gives its first keyframe),
+at most 512 px on each side. cast-tv makes it with the computer's own **`ffmpeg`**; it carries
+none. Install it, then close cast-tv and start it again (it looks for `ffmpeg` once per run):
+
+- **Fedora:** enable [RPM Fusion](https://rpmfusion.org), then `sudo dnf install ffmpeg`. Fedora's
+  own `ffmpeg-free` cannot decode HEVC, which phone and camera films often are; if it is already
+  installed, `sudo dnf swap ffmpeg-free ffmpeg --allowerasing`.
+- **Windows:** in PowerShell, `winget install Gyan.FFmpeg`; then close cast-tv and start it again
+  from a new PowerShell window, which sees the path the install added.
+
+Without `ffmpeg`, film tiles keep their placeholder and the Diagnostics panel says once how to
+install it; an `ffmpeg` that cannot decode a film's codec is named there once too. A Nextcloud
+film is read through cast-tv's own address on this computer, so `ffmpeg` never sees the app
+password; it reads part of the film, not the whole file. Two films are read at a time.
+A film `ffmpeg` cannot turn into a frame keeps its placeholder until cast-tv restarts; one that
+timed out or could not be read is tried again after 5 minutes, when its folder is opened again.
+MOV, MP4, M4V, MKV, WebM, AVI, MPEG-TS, MPEG, WMV, FLV and OGV films get a frame; a film of
+another kind may keep the placeholder.
+
+Frames are kept as JPEG files under `frames/` in the cache directory (below), at most 100 MB in
+all, the least recently used removed first; an edited film gets a new frame. **Disconnect** in
+the Nextcloud tab and **Remove all folders** delete that tab's frames; **Remove** on one folder
+leaves them to age out.
 
 ### Google Photos
 
@@ -350,6 +380,7 @@ are served as they are. GIF, raw and other stills the TV cannot show are not lis
 | the gopro.com window's browser profile | `~/.config/cast-tv/gopro-browser` | `%APPDATA%\cast-tv\gopro-browser` |
 | that profile's HTTP cache | `~/.cache/cast-tv/gopro-browser-cache` | `%LOCALAPPDATA%\cast-tv\Cache\gopro-browser-cache` |
 | listing cache (metadata only) | `~/.cache/cast-tv` | `%LOCALAPPDATA%\cast-tv\Cache` |
+| film thumbnails, one folder per tab (at most 100 MB) | `~/.cache/cast-tv/frames` | `%LOCALAPPDATA%\cast-tv\Cache\frames` |
 | the release file's unpacked copy, one folder per build | `~/.cache/cast-tv/<version>-gh<run>.<attempt>` | `%LOCALAPPDATA%\cast-tv\<version>-gh<run>.<attempt>` |
 | converted photos, per process | `/tmp/cast-tv-photos-*` | `%TEMP%\cast-tv-photos-*` |
 | downloaded Google Photos and Nextcloud videos, per process | `/var/tmp/cast-tv-videos-*` | `%TEMP%\cast-tv-videos-*` |
@@ -417,7 +448,9 @@ networks because the unpacked executable has a new path.
 
 **Local folders** are browsable and castable only from this computer (the Folders tab), never
 from a phone. Local files cast from the command line still show up in the UI for that session.
-Folders films have no thumbnail yet (roadmap S-19).
+
+**Film thumbnails need `ffmpeg`** on the computer running cast-tv (see *Film thumbnails*); the
+release does not carry it.
 
 ## Repository tooling
 

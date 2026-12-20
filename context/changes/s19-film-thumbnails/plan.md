@@ -442,7 +442,7 @@ None: a new cache folder, created on first use.
 
 #### Automated
 
-- [ ] 3.1 The full test suite still passes
+- [x] 3.1 The full test suite still passes
 
 #### Manual
 
