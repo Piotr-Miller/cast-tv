@@ -42,6 +42,7 @@ class MediaItem:
     duration: float | None = None
     caption: tuple[str, str] | None = None          # (subtitle path, subtitle url)
     debug: bool = False
+    upstream_broke: bool = False      # the relay's upstream failed or ended early in a transfer (a frame grab asks)
     id: str = ""              # assigned by the registry
     created: float = 0.0
     last_request: float = 0.0

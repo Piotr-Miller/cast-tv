@@ -342,8 +342,37 @@ def test_frames_left_behind_are_reported(tmp_path, monkeypatch):
     monkeypatch.setattr(frames.shutil, "rmtree", lambda path, ignore_errors=False: None)   # a file held open
     fm.clear("nextcloud")
     (err,) = fm.reports
-    assert err.code == "frames_not_cleared" and str(tmp_path / "frames" / "nextcloud") in err.hint
+    assert err.code == "frames_not_cleared" and frames.shown(str(tmp_path / "frames" / "nextcloud")) in err.hint
     assert err.source is None and err.item is None
+    folder = str(tmp_path / "frames" / "nextcloud")
+    real_lstat = os.lstat
+
+    def denied(path, *a, **k):                                # review F12: the folder cannot even be looked at
+        if str(path) == folder:
+            raise PermissionError(13, "Permission denied", path)
+        return real_lstat(path, *a, **k)
+    monkeypatch.setattr(frames.os, "lstat", denied)
+    fm.clear("nextcloud")
+    assert [e.code for e in fm.reports] == ["frames_not_cleared"] * 2
+
+
+def test_hint_path_hides_the_account(tmp_path, monkeypatch):
+    """Review F14: Diagnostics also reaches LAN clients; the folder is named without the account's own path."""
+    local, home = tmp_path / "Local", tmp_path / "home"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    win = os.path.join(str(local), "cast-tv", "cache", "frames", "nextcloud")
+    nix = os.path.join(str(home), ".cache", "cast-tv", "frames", "nextcloud")
+    assert frames.shown(win) == "%LOCALAPPDATA%" + win[len(str(local)):]
+    assert frames.shown(nix) == "~" + nix[len(str(home)):]
+    assert frames.shown(os.path.join(str(tmp_path), "elsewhere")) == os.path.join(str(tmp_path), "elsewhere")
+    fm = maker(tmp_path / "home" / ".cache" / "cast-tv")
+    monkeypatch.setattr(frames.shutil, "rmtree", lambda path, ignore_errors=False: None)
+    os.makedirs(os.path.join(fm.root, "nextcloud"))
+    fm.clear("nextcloud")
+    (err,) = fm.reports
+    assert str(tmp_path) not in err.hint and "~" in err.hint
 
 
 def test_close_refuses_and_wakes(tmp_path):
@@ -388,11 +417,113 @@ def test_own_ffmpeg_runs_and_close_stops_it(tmp_path):
     t = threading.Thread(target=lambda: ended.append(fm._run_tracked(sleeper, timeout=30, **kw)))
     t.start()
     wait_for(lambda: fm._procs)
+    (proc,) = fm._procs
     started = time.monotonic()
     fm.close()                                                # Quit while ffmpeg runs
+    assert proc.poll() is not None                            # stopped and reaped before close() returned
     t.join(10)
     assert not t.is_alive() and time.monotonic() - started < 10
     assert ended[0].returncode != 0 and not fm._procs
+    with pytest.raises(OSError):
+        fm._run_tracked(sleeper, timeout=30, **kw)            # nothing starts after Quit
+
+
+def test_no_ffmpeg_starts_after_close(tmp_path, monkeypatch):
+    """Review F11: an input still being opened when Quit comes starts no process."""
+    started = []
+    monkeypatch.setattr(frames.subprocess, "Popen", lambda *a, **k: started.append(a))
+    fm = FrameMaker(str(tmp_path), lambda e: None, which=lambda name: FF)
+    entered, go = threading.Event(), threading.Event()
+
+    @contextlib.contextmanager
+    def slow_input():
+        entered.set()
+        go.wait(5)
+        yield "/films/a.mp4"
+    out = []
+    t = threading.Thread(target=lambda: out.append(fm.frame("folders", "k", "v", slow_input)))
+    t.start()
+    assert entered.wait(5)
+    fm.close()
+    go.set()
+    t.join(5)
+    assert out == [None] and started == [] and not fm._procs
+
+
+def test_failed_wait_still_stops_the_process(tmp_path, monkeypatch):
+    """Review F11: an error while waiting for ffmpeg kills it and keeps it tracked until then."""
+    class Proc:
+        def __init__(self, *a, **k):
+            self.killed = False
+            self.calls = 0
+
+        def communicate(self, timeout=None):
+            self.calls += 1
+            assert fm._procs == {self}                       # tracked while it may still run
+            if self.calls == 1:
+                raise RuntimeError("interrupted")
+            return b"", b""
+
+        def kill(self):
+            self.killed = True
+    made = []
+    monkeypatch.setattr(frames.subprocess, "Popen", lambda *a, **k: made.append(Proc()) or made[-1])
+    fm = FrameMaker(str(tmp_path), lambda e: None, which=lambda name: FF)
+    with pytest.raises(RuntimeError):
+        fm._run_tracked(["ffmpeg"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    (proc,) = made
+    assert proc.killed and proc.calls == 2 and not fm._procs
+
+
+def test_shared_grab_gives_the_frame_without_a_cache(tmp_path):
+    """Review F10: a request that waited for another's grab gets its frame, though the cache cannot keep it."""
+    (tmp_path / "ro").write_bytes(b"not a folder")              # the cache folder cannot be made
+    go = threading.Event()
+    run = Runner(lambda cmd: go.wait(5) and done(cmd, FRAME))
+    fm = maker(tmp_path / "ro", run)
+    out = []
+    first = threading.Thread(target=lambda: out.append(fm.frame("nextcloud", "k", "v", given())))
+    first.start()
+    wait_for(lambda: len(run.calls) == 1)
+    second = threading.Thread(target=lambda: out.append(fm.frame("nextcloud", "k", "v", given())))
+    second.start()
+    second.join(0.3)
+    go.set()
+    first.join(5)
+    second.join(5)
+    assert out == [FRAME, FRAME] and len(run.calls) == 1
+
+
+def test_stale_generation_refused(tmp_path):
+    """Review F10: a caller that checked its source before a clear() gets nothing and leaves nothing."""
+    run = Runner(lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 30)))
+    fm = maker(tmp_path, run)
+    seen = fm.generation("nextcloud")
+    fm.clear("nextcloud")                                     # Disconnect after the source's own check
+    assert fm.generation("nextcloud") == seen + 1
+    assert fm.frame("nextcloud", "k", "v", given(), generation=seen) is None and run.calls == []
+    run.answer = lambda cmd: done(cmd, FRAME)
+    assert fm.frame("nextcloud", "k", "v", given(), generation=seen + 1) == FRAME
+
+
+def test_broken_input_is_transient(tmp_path):
+    """Review F13: when the source says the transfer broke, a grab without a frame is tried again later."""
+    clock = Clock()
+
+    def broken(src="http://127.0.0.1:8895/m/t/i"):
+        @contextlib.contextmanager
+        def opened():
+            yield src
+            raise frames.InputBroke("nextcloud")
+        return opened
+    run = Runner(lambda cmd: done(cmd, b"", b"[mov,mp4] moov atom not found", 1))   # no transport words at all
+    fm = maker(tmp_path, run, clock=clock)
+    assert fm.frame("nextcloud", "k", "v", broken()) is None and len(run.calls) == 2
+    clock.now += frames.RETRY_AFTER + 1
+    assert fm.retry_round("nextcloud", "k", "v") == 1         # transient: the listing gives a new URL
+    run.answer = lambda cmd: done(cmd, FRAME)
+    assert fm.frame("nextcloud", "k2", "v", broken()) == FRAME   # a frame made before the break is kept
+    assert len(cached(tmp_path)) == 1
 
 
 # ---------------------------------------------------------------- real ffmpeg

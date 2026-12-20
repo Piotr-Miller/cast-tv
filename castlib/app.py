@@ -658,7 +658,9 @@ class App:
 
         ffmpeg reads a remote film the way the TV would, through the relay, with
         this run's media token only; the item is gone once the grab ends, even
-        when it failed or timed out.
+        when it failed or timed out. When the relay's upstream broke off during
+        the grab, ``frames.InputBroke`` says so: a grab without a frame is then
+        tried again later, whatever ffmpeg made of its cut-off input.
         """
         item.debug = self.debug
         self.registry.add(item)
@@ -666,6 +668,8 @@ class App:
             yield "http://127.0.0.1:%d/m/%s/%s" % (self.server.port, self.server.media_token, item.id)
         finally:
             self.registry.remove(item.id)
+        if item.upstream_broke:
+            raise frames.InputBroke(item.source)
 
     def host_only_sources(self) -> set:
         """Sources only this computer may browse or cast (``host_only``): the Folders tab."""

@@ -8,6 +8,7 @@ headers travel with every request, and a 401/403/404 re-resolves once.
 """
 from __future__ import annotations
 
+import http.client
 import re
 import sys
 import urllib.error
@@ -122,16 +123,28 @@ def proxy(handler, item, body=True):
         # the length the client was promised: an upstream that ends before it
         # must not leave the client waiting on a kept-alive connection
         promised = to_send if to_send is not None else (total if not trim else None)
+        broke = client_gone = False
+
+        def read(n):
+            nonlocal broke
+            try:
+                return resp.read(n)
+            except http.client.IncompleteRead as e:
+                broke = True               # a cut chunked answer: pass on what came, then end
+                return e.partial or b""
+            except (OSError, http.client.HTTPException):
+                broke = True               # the upstream failed mid-way (a reset, a timeout)
+                return b""
         try:
             if trim:                       # skip to the requested offset
                 left = start
                 while left > 0:
-                    chunk = resp.read(min(CHUNK, left))
+                    chunk = read(min(CHUNK, left))
                     if not chunk:
                         return
                     left -= len(chunk)
             while to_send is None or to_send > 0:
-                chunk = resp.read(CHUNK if to_send is None else min(CHUNK, to_send))
+                chunk = read(CHUNK if to_send is None else min(CHUNK, to_send))
                 if not chunk:
                     break
                 handler.wfile.write(chunk)
@@ -139,10 +152,14 @@ def proxy(handler, item, body=True):
                 if to_send is not None:
                     to_send -= len(chunk)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            client_gone = True             # the TV seeked elsewhere, or ffmpeg has its frame
             handler.close_connection = True
         finally:
-            if promised is not None and written < promised and not handler.close_connection:
+            short = promised is not None and written < promised
+            if not client_gone and (broke or short):
+                item.upstream_broke = True         # a frame grab counts this as transient (castlib.app.frame_url)
                 handler.close_connection = True    # the client sees the end, not a stall
-                handler.dbg(item, "upstream ended early: %d of %d bytes; closing" % (written, promised))
+                handler.dbg(item, "upstream broke off: %d%s bytes written; closing"
+                            % (written, " of %d" % promised if short else ""))
             handler.dbg(item, "%s %s  Range=%s -> wrote %d bytes" % (
                 handler.command, handler.path, wanted or "-", written))
