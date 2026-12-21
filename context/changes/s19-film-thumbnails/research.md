@@ -297,3 +297,43 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
   disconnected and `folders.json` held no roots.
 - **After:** the owner's three earlier folders (`~/Nextcloud`, `~/OneDrive/Pictures`,
   `~/OneDrive/Pictures/ControlCenter4`) were added back by path; same ids, names and order.
+
+### Row 1.5 — 2026-12-21, the owner's laptop on Fedora 45, commit 264b9b7
+
+- **Run by Claude, at the owner's request:** this branch's cast-tv started with
+  `.venv/bin/python -m castlib -d`, its UI driven through a Chrome tab on
+  `http://127.0.0.1:8895/ui/` (the same server as the cast-tv window); ffmpeg 9.0.3 from RPM
+  Fusion; `~/.cache/cast-tv/frames/nextcloud` did not exist. Nextcloud was not connected on this
+  Fedora: Claude pressed Connect with the owner's Storage Share address, and the owner signed in
+  and granted access in the browser. (At 19:36 the server answered 502 "Site under maintenance";
+  it was back at 20:04.)
+- **Films:** Nextcloud tab, `Pictures` → `OM Workspace` → `2026_07_25` → `video`, opened at
+  20:12:27.0. All three tiles turned from the gradient into a frame (512×288, read from the
+  page). Frames written at 20:12:29.6, 20:12:29.8 and 20:12:31.5: the last tile about 4.5 s after
+  the folder opened. Two grabs ran at once; the third started when one finished (20:12:29.8).
+- **Bytes through the relay** (the debug log's `-> wrote N bytes`; each film: a 2 MiB read from the
+  start, then one read from offset 7667704):
+
+  | Film | Size | Read for the frame |
+  |---|---|---|
+  | P7252701.MOV | 2,293,180,416 B | 2,097,152 + 36,438,016 = 38,535,168 B |
+  | P7252725.MOV | 1,242,746,368 B | 2,097,152 + 50,069,504 = 52,166,656 B |
+  | P7252727.MOV | 445,296,640 B | 2,097,152 + 34,340,864 = 36,438,016 B |
+
+  127.1 MB in all for three films, within the plan's loopback estimate of 31-53 MB per frame.
+- **Photos:** in `2026_07_25` itself, all 56 photo tiles loaded the server's preview (1024×768);
+  no frame was written and the log showed no relay transfer for them.
+
+### Row 1.6 — 2026-12-21, the same laptop and session, commit 264b9b7
+
+- **Restart:** cast-tv was stopped with SIGINT, which is what Ctrl+C sends; it printed `Stopped.`.
+  Claude cannot click the window's close button. It was started again the same way, with
+  a new log.
+- **From the cache:** the Chrome tab reloaded, Nextcloud tab, the same folder opened at 20:13:40:
+  all three tiles showed their frames (512×288) at once. The new debug log held no `[tv]` relay
+  line, and the three cached frames kept their 20:12 times.
+- **Disconnect:** Claude pressed Disconnect (Forget this sign-in on this computer) in the Nextcloud
+  tab; three seconds later `~/.cache/cast-tv/frames/nextcloud` was gone and the source reported
+  disconnected with nothing stored. A Folders frame written at 20:12:50 (not from the Chrome
+  tab) stayed in `frames/folders`: Disconnect cleared only Nextcloud's frames. Nextcloud needs
+  Connect again on this Fedora.
