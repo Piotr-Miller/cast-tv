@@ -1,4 +1,4 @@
-# Next steps (2026-12-21, v0.8.0 released with Folders and film thumbnails; S-19 archived)
+# Next steps (2026-12-21, v0.8.0 released and installed on Fedora; Windows 11 and the next item left)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -20,8 +20,10 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 - **Fedora after the rows:** Nextcloud is disconnected (row 1.6 ended with Disconnect); press
   Connect in the Nextcloud tab to use it again. The Folders list is back to the owner's three
   folders (`~/Nextcloud`, `~/OneDrive/Pictures`, `~/OneDrive/Pictures/ControlCenter4`).
-- **Merged branches still present:** `s19-film-thumbnails`, `release-0.8.0` and
-  `s19-after-merge`, on GitHub and in the Fedora checkout.
+- **v0.8.0 on Fedora:** `~/Applications/cast-tv-linux-x64` (the menu entry's file) was replaced
+  in place; v0.7.0's unpacked build (`~/.cache/cast-tv/0.7.0-gh48170361774.1`, 526 MB) was
+  removed (owner's yes). The merged branches are deleted on GitHub and in the Fedora checkout;
+  the Windows 11 checkout may still hold local copies.
 - **Fedora and Windows 11 are a dual boot on one laptop:** every switch is a reboot.
 
 ## Next
@@ -34,14 +36,18 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 - [x] 4. PR of branch `s19-after-merge` (SHAs rewritten from main, the archive, roadmap S-19 →
    done, this file) merged with **Rebase and merge**, by Claude at the owner's request ("scal za
    mnie"). — 2026-12-21, PR #134, main `967eeb1`.
-- [ ] 5. After 4: Claude writes the new `archive_commit` in the archived `change.md` (the rebase
-   gave the archive commit a new SHA: `d446010` → `23cfd55`) in a small PR, as #130 did for S-18;
-   branch `s19-archive-commit`, for the owner to merge.
+- [x] 5. After 4: Claude writes the new `archive_commit` in the archived `change.md` (the rebase
+   gave the archive commit a new SHA: `d446010` → `23cfd55`) in a small PR, as #130 did for S-18.
+   — 2026-12-21, PR #135 (merged by the owner), main `6c6b746`.
 - [ ] 6. The first start of the published files: download each from the GitHub release v0.8.0
    and start it once on its system (`--version` prints `0.8.0`; a new cache folder
-   `0.8.0-gh50880702975.1`; on Windows the firewall may ask once). Windows and Fedora.
-- [ ] 7. The owner decides whether Claude deletes the merged branches `s19-film-thumbnails`,
-   `release-0.8.0` and `s19-after-merge` on GitHub and locally.
+   `0.8.0-gh50880702975.1`; on Windows the firewall may ask once).
+   - [x] Fedora — 2026-12-21, by Claude: SHA-256 matched the release, `--version` printed
+     `cast-tv 0.8.0`, started from the menu entry (`gtk-launch cast-tv`), the window showed
+     Remove from menu, the TV was ready, and a Folders film (`P7192237.MOV`) got a frame.
+   - [ ] Windows 11: download `cast-tv-windows-x64.exe`, replace the old file, start it once.
+- [x] 7. The merged branches `s19-film-thumbnails`, `release-0.8.0`, `s19-after-merge` and
+   `s19-archive-commit` deleted on GitHub and in the Fedora checkout (owner's yes). — 2026-12-21.
 - [ ] 8. The owner picks the next roadmap item.
 
 ## How to resume with Claude
