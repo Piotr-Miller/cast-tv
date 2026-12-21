@@ -3,7 +3,7 @@ project: cast-tv
 version: 1
 status: active
 created: 2026-09-19
-updated: 2026-12-20
+updated: 2026-12-21
 prd_version: 1
 main_goal: personal-use-then-share
 top_blocker: time
@@ -51,7 +51,7 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-16 | s16-faster-start | start the release file faster (and smaller, if it can be), especially on Linux | S-12 | NFR platforms | done |
 | S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
 | S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | done |
-| S-19 | s19-film-thumbnails | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | in-progress |
+| S-19 | s19-film-thumbnails | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | done |
 
 ## Streams
 
@@ -279,7 +279,7 @@ plan. The ideas under each are starting points, not findings.
 - **Phase:** phase:post-mvp
 - **Change:** `context/changes/s19-film-thumbnails/`
 - **Change ID:** s19-film-thumbnails
-- **Status:** in-progress
+- **Status:** done
 - **Prerequisites:** S-17; **PRD:** FR-014. Folders films (S-18) get the same frame.
 - **Owner's words (2026-11-25):** "miniaturki filmów mov z cast-tv nie mają podglądu" ("the MOV
   films' thumbnails in cast-tv have no preview"); the owner chose a separate change, with cast-tv
@@ -335,3 +335,4 @@ None open. (Archiving `cloud-source-ui` was answered on 2026-09-20, #32.)
 - **S-16: start the release file faster (and smaller, if it can be), especially on Linux** — Archived 2026-11-22 → `context/archive/2026-11-18-s16-faster-start/`. The release is a Nuitka onefile cached per build: warm start 0.706 (Fedora) and 0.734 (Windows) of PyInstaller's. Lesson: —.
 - **S-17: browse a Nextcloud server and cast its photos and videos; disconnect any tab** — Archived 2026-12-08 → `context/archive/2026-11-24-s17-nextcloud/`. Lesson: —.
 - **S-18: cast films and photos from folders on disk the owner added, from this computer only** — Archived 2026-12-19 → `context/archive/2026-12-11-s18-local-folder/`. Lesson: —.
+- **S-19: see a film's tile with a frame of the film when its cloud gives none (Nextcloud first)** — Archived 2026-12-21 → `context/archive/2026-12-12-s19-film-thumbnails/`. Lesson: —.
