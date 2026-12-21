@@ -426,8 +426,8 @@ None: a new cache folder, created on first use.
 
 #### Manual
 
-- [ ] 1.5 Fedora: Nextcloud film tiles show frames; time and bytes written down
-- [ ] 1.6 Fedora: frames come from the cache after a restart; Disconnect empties them
+- [x] 1.5 Fedora: Nextcloud film tiles show frames; time and bytes written down — accepted at 047bf38361f376cd385f4f34c83509b1733356a2
+- [x] 1.6 Fedora: frames come from the cache after a restart; Disconnect empties them — accepted at 047bf38361f376cd385f4f34c83509b1733356a2
 
 ### Phase 2: Folders films
 
