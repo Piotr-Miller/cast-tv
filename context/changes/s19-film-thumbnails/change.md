@@ -3,7 +3,7 @@ change_id: s19-film-thumbnails
 title: "Film tiles with a frame cast-tv makes itself (Nextcloud, then Folders)"
 status: impl_reviewed
 created: 2026-12-12
-updated: 2026-12-20
+updated: 2026-12-21
 archived_at: null
 ---
 
