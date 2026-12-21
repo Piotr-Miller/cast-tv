@@ -276,3 +276,24 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
   other film-thumbnail lines (the install section, "Where files live", Limitations) are in the
   same PR diff but were not pointed to separately.
 - **Seen:** the owner read them and answered "ok"; nothing to change.
+
+### Row 2.3 — 2026-12-21, the owner's laptop on Fedora 45, commit 0cc7d8d
+
+- **Run by Claude, at the owner's request** ("rob to za mnie, nie mam czasu"): this branch's
+  cast-tv started with `.venv/bin/python -m castlib -d`, its UI driven through a Chrome tab on
+  `http://127.0.0.1:8895/ui/` (the same server as the cast-tv window). ffmpeg 9.0.3 from RPM
+  Fusion; `~/.cache/cast-tv/frames` did not exist before the run.
+- **Differences from the row's text:** the two folders were added by path, with the same
+  `POST /api/sources/folders/connect` the Folders tab's path field sends, because the
+  Choose folder… dialog is a desktop dialog the agent cannot click. `~/OneDrive/Dokumenty/Videos`
+  is empty on this Fedora, so `~/OneDrive/Videos` (the one MP4 film there) stood in for it.
+- **Films:** in the Folders tab, `OM Workspace` → `2026_07_25` → `video` (P7252701.MOV 2.1 GB,
+  P7252725.MOV 1.2 GB, P7252727.MOV 424.7 MB, the OM camera's MOV): all three tiles turned from
+  the gradient into a frame (512×288, read from the page) within 1.2 s of opening the folder; the
+  frames (18.8-24.4 kB) appeared under `~/.cache/cast-tv/frames/folders`. Then `Videos`
+  (`Przejazd - SuperCars.mp4`, 395.4 MB): its tile showed a frame (512×288) within 1 s.
+- **Remove all folders:** the first click turned the button into "Remove all folders?", the
+  second removed them; two seconds later `~/.cache/cast-tv/frames/folders` was gone, the tab said
+  disconnected and `folders.json` held no roots.
+- **After:** the owner's three earlier folders (`~/Nextcloud`, `~/OneDrive/Pictures`,
+  `~/OneDrive/Pictures/ControlCenter4`) were added back by path; same ids, names and order.
