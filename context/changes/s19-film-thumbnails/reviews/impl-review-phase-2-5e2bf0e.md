@@ -4,10 +4,10 @@
 - **Plan**: context/changes/s19-film-thumbnails/plan.md
 - **Scope**: Phase 2 (phases 1–3)
 - **Session**: fresh
-- **Base**: 5882466286fb11ec6f0aff2507d444fbe586fc5e (preceding Phase 1 fix commit)
-- **Head**: 5e2bf0e590935d40ff81417a13962e187102bfae
+- **Base**: 50e09444dac4f990eafcef52eb10ec594fe527ee (preceding Phase 1 fix commit)
+- **Head**: 51de2321b4b6fa0ecbd48e223d76fa22c47323e4
 - **Worktree**: included(context/changes/s19-film-thumbnails/plan.md)
-- **Checks ran at**: 5e2bf0e590935d40ff81417a13962e187102bfae
+- **Checks ran at**: 51de2321b4b6fa0ecbd48e223d76fa22c47323e4
 - **Manual acceptance**: 0 of 2 confirmed — pending: 2.3, 2.4
 - **Date**: 2026-12-20
 - **Verdict**: NEEDS ATTENTION
@@ -38,7 +38,7 @@
   - Tradeoff: Adds one file check for a fallback. The shared maker must preserve Nextcloud's temporary relay item lifecycle.
   - Confidence: HIGH — the second request to the stub runner and the returned JPEG were both observed.
   - Blind spot: The invalidation probe used an ordinary folder removal and a stub decoder.
-- **Decision**: FIXED — Fix, owner 2026-12-20: the maker calls `open_input` once per ffmpeg attempt (`FrameMaker._try`), so Folders runs `_checked` and its version check again before the second attempt; a refusal ends the grab with nothing remembered, and an input that broke stops after its attempt (transient), with no second run on it. Removing one folder still leaves its cached frames to age out. Tests `test_each_attempt_opens_its_input_again`, `test_second_attempt_rechecks_the_file` (root removed, edited, swapped; swapped runs where links exist), both failing on 5e2bf0e; `test_broken_input_is_transient` and `test_broken_transfer_is_retried_later` now expect one run. Siblings: castlib/sources/nextcloud.py — `frame_url` registers the grab item anew (a new media id) for each attempt and removes it after each; reopened: none
+- **Decision**: FIXED — Fix, owner 2026-12-20: the maker calls `open_input` once per ffmpeg attempt (`FrameMaker._try`), so Folders runs `_checked` and its version check again before the second attempt; a refusal ends the grab with nothing remembered, and an input that broke stops after its attempt (transient), with no second run on it. Removing one folder still leaves its cached frames to age out. Tests `test_each_attempt_opens_its_input_again`, `test_second_attempt_rechecks_the_file` (root removed, edited, swapped; swapped runs where links exist), both failing on 51de232; `test_broken_input_is_transient` and `test_broken_transfer_is_retried_later` now expect one run. Siblings: castlib/sources/nextcloud.py — `frame_url` registers the grab item anew (a new media id) for each attempt and removes it after each; reopened: none
 
 ### F2 — FFmpeg can parse more than the checked Folders file
 
@@ -90,16 +90,16 @@
 | 2.1 | `.venv/Scripts/python.exe -m pyflakes castlib tests` | Exit 0, no output |
 | 2.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 863 passed and 14 skipped in 217.93 s |
 
-The [test workflow for 5e2bf0e](https://github.com/Piotr-Miller/cast-tv/actions/runs/50634335904) passed on Ubuntu and Windows with 870 passed and 7 skipped on each. All 48 Folders tests ran on Ubuntu, including the link-out refusal and queued/cached path checks.
+The [test workflow for 51de232](https://github.com/Piotr-Miller/cast-tv/actions/runs/50634335904) passed on Ubuntu and Windows with 870 passed and 7 skipped on each. All 48 Folders tests ran on Ubuntu, including the link-out refusal and queued/cached path checks.
 
 ## Re-review 2 (2026-12-20)
 
 - **Scope**: Phase 2 (phases 1–3)
 - **Session**: fresh
-- **Base**: 5e2bf0e590935d40ff81417a13962e187102bfae (previous round)
-- **Head**: 07d8e28a3fccddb472d3a81ea19c26a18b907dd9
+- **Base**: 51de2321b4b6fa0ecbd48e223d76fa22c47323e4 (previous round)
+- **Head**: 7fdf2ee336380284ad2547590d5108bed90e755b
 - **Worktree**: excluded (clean at review start)
-- **Checks ran at**: 07d8e28a3fccddb472d3a81ea19c26a18b907dd9
+- **Checks ran at**: 7fdf2ee336380284ad2547590d5108bed90e755b
 - **Manual acceptance**: 0 of 2 confirmed — pending: 2.3, 2.4
 - **Verdict**: NEEDS ATTENTION
 - **Findings**: 0 critical, 1 warning, 0 observations
@@ -128,4 +128,4 @@ The [test workflow for 5e2bf0e](https://github.com/Piotr-Miller/cast-tv/actions/
 | 2.2 | `.venv/Scripts/python.exe -m pytest -rs` | Exit 0, 867 passed and 15 skipped in 271.34 s on the standard PATH |
 | Requested check | `.venv/Scripts/python.exe -m pytest tests/test_frames.py::test_real_ffmpeg_frame -rs` | Exit 0, 1 passed in 4.70 s with temporary FFmpeg 9.0.2 Gyan Essentials |
 
-The [test workflow for 07d8e28](https://github.com/Piotr-Miller/cast-tv/actions/runs/50637700224) passed on Ubuntu and Windows with 875 passed and 7 skipped on each. The 50 Folders cases all ran on Ubuntu. The acceptance script exited 0 with rows 2.3 and 2.4 pending. Supplemental fixtures confirmed that MP4 over loopback HTTP and local WebM and M2TS still yield JPEGs, along with the two compatibility failures above. The temporary FFmpeg copy was removed after verification.
+The [test workflow for 7fdf2ee](https://github.com/Piotr-Miller/cast-tv/actions/runs/50637700224) passed on Ubuntu and Windows with 875 passed and 7 skipped on each. The 50 Folders cases all ran on Ubuntu. The acceptance script exited 0 with rows 2.3 and 2.4 pending. Supplemental fixtures confirmed that MP4 over loopback HTTP and local WebM and M2TS still yield JPEGs, along with the two compatibility failures above. The temporary FFmpeg copy was removed after verification.

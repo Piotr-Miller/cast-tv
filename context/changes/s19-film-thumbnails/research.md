@@ -233,7 +233,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 
 ## Acceptance notes
 
-### Row 2.4 — 2026-12-20, the owner's Windows 11 Pro laptop (the owner's own profile), commit 6884577
+### Row 2.4 — 2026-12-20, the owner's Windows 11 Pro laptop (the owner's own profile), commit 261fcef
 
 - **Before:** `where.exe ffmpeg` printed `INFO: Could not find files for the given pattern(s).`
   (Claude, the same day); no cast-tv was running.
@@ -255,7 +255,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
   test_real_ffmpeg_frame` passed (every container in it, `.m4v` and `.flv` included), and the full
   suite gave 870 passed, 14 skipped.
 
-### Row 2.4 re-check — 2026-12-20, the same laptop, commit 376de7f
+### Row 2.4 re-check — 2026-12-20, the same laptop, commit 7ed15e7
 
 - **Setup:** in a new PowerShell window, ffmpeg's folder was taken off that window's `Path` only;
   `where.exe ffmpeg` printed `INFO: Could not find files for the given pattern(s).` and this
@@ -267,7 +267,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 - **With ffmpeg:** cast-tv closed with its close button and started from a new PowerShell window
   with the usual `Path`; the same folder's film tiles showed frames. The owner: "ok".
 
-### Row 3.2 — 2026-12-20, read on GitHub (PR #131) from the Windows 11 laptop, commit 13487ba
+### Row 3.2 — 2026-12-20, read on GitHub (PR #131) from the Windows 11 laptop, commit 39d050b
 
 - **Material:** as Claude pointed to them: the README's *Film thumbnails* section (install on
   Fedora and Windows, the Diagnostics entry with its Copy command button, what is read, retries,
@@ -277,7 +277,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
   same PR diff but were not pointed to separately.
 - **Seen:** the owner read them and answered "ok"; nothing to change.
 
-### Row 2.3 — 2026-12-21, the owner's laptop on Fedora 45, commit 0cc7d8d
+### Row 2.3 — 2026-12-21, the owner's laptop on Fedora 45, commit e1e28ad
 
 - **Run by Claude, at the owner's request** ("rob to za mnie, nie mam czasu"): this branch's
   cast-tv started with `.venv/bin/python -m castlib -d`, its UI driven through a Chrome tab on
@@ -298,7 +298,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 - **After:** the owner's three earlier folders (`~/Nextcloud`, `~/OneDrive/Pictures`,
   `~/OneDrive/Pictures/ControlCenter4`) were added back by path; same ids, names and order.
 
-### Row 1.5 — 2026-12-21, the owner's laptop on Fedora 45, commit 264b9b7
+### Row 1.5 — 2026-12-21, the owner's laptop on Fedora 45, commit 15aad45
 
 - **Run by Claude, at the owner's request:** this branch's cast-tv started with
   `.venv/bin/python -m castlib -d`, its UI driven through a Chrome tab on
@@ -324,7 +324,7 @@ bytes sent; output `-vf scale=320:-2 -q:v 4 -f mjpeg`.
 - **Photos:** in `2026_07_25` itself, all 56 photo tiles loaded the server's preview (1024×768);
   no frame was written and the log showed no relay transfer for them.
 
-### Row 1.6 — 2026-12-21, the same laptop and session, commit 264b9b7
+### Row 1.6 — 2026-12-21, the same laptop and session, commit 15aad45
 
 - **Restart:** cast-tv was stopped with SIGINT, which is what Ctrl+C sends; it printed `Stopped.`.
   Claude cannot click the window's close button. It was started again the same way, with

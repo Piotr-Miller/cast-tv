@@ -5,9 +5,9 @@
 - **Scope**: Phase 1 (phases 1–3)
 - **Session**: fresh
 - **Base**: 8dee878a183fc15b61394c2797ab54d5ed6fe00b (merge-base)
-- **Head**: 1e7228955bd50182cdf3b6895a5d76d7e25ac2d8
+- **Head**: d62b0056db8e77a06bff98eb610977b5cd616f10
 - **Worktree**: included(context/changes/s19-film-thumbnails/plan.md)
-- **Checks ran at**: 1e7228955bd50182cdf3b6895a5d76d7e25ac2d8
+- **Checks ran at**: d62b0056db8e77a06bff98eb610977b5cd616f10
 - **Manual acceptance**: 0 of 2 confirmed — pending: 1.5, 1.6
 - **Date**: 2026-12-20
 - **Verdict**: NEEDS ATTENTION
@@ -153,10 +153,10 @@
 
 - **Scope**: Phase 1 (phases 1–3)
 - **Session**: fresh
-- **Base**: 1e7228955bd50182cdf3b6895a5d76d7e25ac2d8 (previous round)
-- **Head**: 086c22d70d08c7d19c21dd74e6fcf47750b048c3
+- **Base**: d62b0056db8e77a06bff98eb610977b5cd616f10 (previous round)
+- **Head**: 79e66b03e68c136bbbc4f209ba2a6a3a5377635d
 - **Worktree**: excluded (clean at review start)
-- **Checks ran at**: 086c22d70d08c7d19c21dd74e6fcf47750b048c3
+- **Checks ran at**: 79e66b03e68c136bbbc4f209ba2a6a3a5377635d
 - **Manual acceptance**: 0 of 2 confirmed — pending: 1.5, 1.6
 - **Verdict**: NEEDS ATTENTION
 - **Findings**: 0 critical, 5 warnings, 2 observations
@@ -185,7 +185,7 @@
   - Tradeoff: Carries a JPEG in memory until its pending callers finish, and requires a defined source-to-maker generation handoff.
   - Confidence: HIGH — the write-denial case was reproduced. The generation cases follow from separate checks and the unguarded waiter reread.
   - Blind spot: The generation interleavings were reviewed statically.
-- **Decision**: FIXED — Fix, owner 2026-12-20: a shared grab keeps its result (the frame itself) in the pending entry, and each waiter gets it only while the generation is unchanged; `frame(..., generation=)` refuses a generation a `clear()` moved on, and Nextcloud's `thumb_bytes` reads `frames.generation()` before its own source check. Tests `test_shared_grab_gives_the_frame_without_a_cache`, `test_stale_generation_refused`, `test_disconnect_between_check_and_grab` (failed on 086c22d); siblings: castlib/sources/folders.py n/a now (no frames before Phase 2) — queued in follow-ups/review-fixes.md and plan.md Phase 2; reopened: none
+- **Decision**: FIXED — Fix, owner 2026-12-20: a shared grab keeps its result (the frame itself) in the pending entry, and each waiter gets it only while the generation is unchanged; `frame(..., generation=)` refuses a generation a `clear()` moved on, and Nextcloud's `thumb_bytes` reads `frames.generation()` before its own source check. Tests `test_shared_grab_gives_the_frame_without_a_cache`, `test_stale_generation_refused`, `test_disconnect_between_check_and_grab` (failed on 79e66b0); siblings: castlib/sources/folders.py n/a now (no frames before Phase 2) — queued in follow-ups/review-fixes.md and plan.md Phase 2; reopened: none
 
 ### F11 — A grab can launch FFmpeg after shutdown
 
@@ -223,7 +223,7 @@
   - Tradeoff: Requires request-scoped state without changing the existing behavior for TV playback.
   - Confidence: MED — the missing transport signal is visible in the reviewed path.
   - Blind spot: An FFmpeg demux result for an interrupted chunked stream was not measured.
-- **Decision**: FIXED — Fix, owner 2026-12-20: the relay marks `item.upstream_broke` when an upstream read fails (a cut chunked answer, now with its partial bytes passed on; a reset; a timeout) or ends short of the promised length, the client still being there; `app.frame_url` raises `frames.InputBroke`, and a grab without a frame is then transient whatever ffmpeg printed. Tests `test_cut_chunked_upstream_is_marked`, the flag in `test_upstream_that_breaks_off_ends_the_response`, `test_broken_input_is_transient`, `test_broken_transfer_is_retried_later` (failed on 086c22d); siblings: castlib/sources/folders.py n/a (ffmpeg reads the local file itself, no relay); TV playback only gains the flag; reopened: none
+- **Decision**: FIXED — Fix, owner 2026-12-20: the relay marks `item.upstream_broke` when an upstream read fails (a cut chunked answer, now with its partial bytes passed on; a reset; a timeout) or ends short of the promised length, the client still being there; `app.frame_url` raises `frames.InputBroke`, and a grab without a frame is then transient whatever ffmpeg printed. Tests `test_cut_chunked_upstream_is_marked`, the flag in `test_upstream_that_breaks_off_ends_the_response`, `test_broken_input_is_transient`, `test_broken_transfer_is_retried_later` (failed on 79e66b0); siblings: castlib/sources/folders.py n/a (ffmpeg reads the local file itself, no relay); TV playback only gains the flag; reopened: none
 
 ### F14 — The purge warning sends the host cache path to connected clients
 
@@ -260,10 +260,10 @@ The acceptance script exited 0. Fedora rows 1.5 and 1.6 are pending. A focused r
 
 - **Scope**: Phase 1 (phases 1–3)
 - **Session**: fresh
-- **Base**: 086c22d70d08c7d19c21dd74e6fcf47750b048c3 (previous round)
-- **Head**: ac41e2825a23173f0dda44cb74871169b6a01bf1
+- **Base**: 79e66b03e68c136bbbc4f209ba2a6a3a5377635d (previous round)
+- **Head**: d3179f740cb990213f216db6fddee0405546aa3d
 - **Worktree**: excluded (clean at review start)
-- **Checks ran at**: ac41e2825a23173f0dda44cb74871169b6a01bf1
+- **Checks ran at**: d3179f740cb990213f216db6fddee0405546aa3d
 - **Manual acceptance**: 0 of 2 confirmed — pending: 1.5, 1.6
 - **Verdict**: NEEDS ATTENTION
 - **Findings**: 0 critical, 2 warnings, 3 observations
@@ -282,7 +282,7 @@ The acceptance script exited 0. Fedora rows 1.5 and 1.6 are pending. A focused r
   - Tradeoff: Cache reads need a well-defined ordering with `clear()`, which already takes the cache lock before the state lock.
   - Confidence: HIGH — the initial cache-hit case reproduced with one injected FFmpeg call.
   - Blind spot: The second cache-hit path was checked by inspection.
-- **Decision**: FIXED — Fix, owner 2026-12-20: `_read` takes the source and its generation and, under the cache lock then the state lock (the order `clear()` uses), returns nothing once the generation moved on or the maker closed; `frame()` reads the generation first, and both cache-hit paths use it. Tests `test_cached_frame_refused_for_a_stale_generation` (a populated cache; after Quit), `test_queued_request_refuses_a_frame_cached_after_clear` (the hit after waiting for a slot); both failed on ac41e28. Siblings: none (the only cache reads); reopened: none
+- **Decision**: FIXED — Fix, owner 2026-12-20: `_read` takes the source and its generation and, under the cache lock then the state lock (the order `clear()` uses), returns nothing once the generation moved on or the maker closed; `frame()` reads the generation first, and both cache-hit paths use it. Tests `test_cached_frame_refused_for_a_stale_generation` (a populated cache; after Quit), `test_queued_request_refuses_a_frame_cached_after_clear` (the hit after waiting for a slot); both failed on d3179f7. Siblings: none (the only cache reads); reopened: none
 
 ### F17 — A second pipe error can drop an FFmpeg child from tracking before it is reaped
 
@@ -306,7 +306,7 @@ The acceptance script exited 0. Fedora rows 1.5 and 1.6 are pending. A focused r
 - **Location**: castlib/relay.py:150
 - **Detail**: The fix for F13 distinguishes upstream reads from client writes, but the client-disconnect handler omits `ConnectionAbortedError`. A controlled relay check supplied a complete upstream response and made the client write raise that exception. The relay let the exception escape and marked `upstream_broke` even though the source was healthy.
 - **Fix**: Handle connection-abort errors at the downstream write boundary and test that a client disconnect leaves the upstream failure flag clear.
-- **Decision**: FIXED — Fix, owner 2026-12-20: the client-write boundary catches `ConnectionError` (broken pipe, reset, aborted) and `TimeoutError` as the client gone, so the upstream flag stays clear; this also keeps an aborted TV connection from escaping as an error. Test `test_client_gone_is_not_an_upstream_failure` (the aborted case failed on ac41e28); siblings: castlib/server.py n/a (local files already catch any OSError there); reopened: none
+- **Decision**: FIXED — Fix, owner 2026-12-20: the client-write boundary catches `ConnectionError` (broken pipe, reset, aborted) and `TimeoutError` as the client gone, so the upstream flag stays clear; this also keeps an aborted TV connection from escaping as an error. Test `test_client_gone_is_not_an_upstream_failure` (the aborted case failed on d3179f7); siblings: castlib/server.py n/a (local files already catch any OSError there); reopened: none
 
 ### F19 — The purge warning can still include a custom absolute cache path
 

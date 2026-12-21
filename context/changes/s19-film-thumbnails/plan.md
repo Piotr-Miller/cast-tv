@@ -419,34 +419,34 @@ None: a new cache folder, created on first use.
 
 #### Automated
 
-- [x] 1.1 pyflakes is clean — 1e72289
-- [x] 1.2 The full test suite passes — 1e72289
-- [x] 1.3 The frame tests pass — 1e72289
-- [x] 1.4 app.js parses — 1e72289
+- [x] 1.1 pyflakes is clean — d62b005
+- [x] 1.2 The full test suite passes — d62b005
+- [x] 1.3 The frame tests pass — d62b005
+- [x] 1.4 app.js parses — d62b005
 
 #### Manual
 
-- [x] 1.5 Fedora: Nextcloud film tiles show frames; time and bytes written down — accepted at 047bf38361f376cd385f4f34c83509b1733356a2
-- [x] 1.6 Fedora: frames come from the cache after a restart; Disconnect empties them — accepted at 047bf38361f376cd385f4f34c83509b1733356a2
+- [x] 1.5 Fedora: Nextcloud film tiles show frames; time and bytes written down — accepted at 51b63760076a0c3324028cbbfe9489ebeb1c556e
+- [x] 1.6 Fedora: frames come from the cache after a restart; Disconnect empties them — accepted at 51b63760076a0c3324028cbbfe9489ebeb1c556e
 
 ### Phase 2: Folders films
 
 #### Automated
 
-- [x] 2.1 pyflakes is clean — 5e2bf0e
-- [x] 2.2 The full test suite passes — 5e2bf0e
+- [x] 2.1 pyflakes is clean — 51de232
+- [x] 2.2 The full test suite passes — 51de232
 
 #### Manual
 
-- [x] 2.3 Fedora: Folders film tiles show frames; Remove all folders empties them — accepted at 5d75a03ae1802cbd9499c138cc1ae79f87e55765
-- [x] 2.4 Windows 11: Diagnostics entry without ffmpeg; frames after winget install — accepted at 376de7f0a2dcfb96385010272868555576fa7a89
+- [x] 2.3 Fedora: Folders film tiles show frames; Remove all folders empties them — accepted at 69244ec4c76c5015864b3035f57985f2e385b416
+- [x] 2.4 Windows 11: Diagnostics entry without ffmpeg; frames after winget install — accepted at 7ed15e73db07fb83c163af96ef7adacf4f8c0e6a
 
 ### Phase 3: Documents
 
 #### Automated
 
-- [x] 3.1 The full test suite still passes — f3c0985
+- [x] 3.1 The full test suite still passes — ceb29a7
 
 #### Manual
 
-- [x] 3.2 The owner reads the README film-thumbnail lines and the PRD sentence — accepted at 13487ba784d48825fd118a6b4b14d0282462ffd0
+- [x] 3.2 The owner reads the README film-thumbnail lines and the PRD sentence — accepted at 39d050bce2bb1edc7c9576ddcbaee2f816530be4
