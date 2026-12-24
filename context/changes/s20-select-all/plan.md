@@ -237,10 +237,10 @@ None: the selection lives only in the page.
 
 #### Automated
 
-- [x] 1.1 pyflakes is clean
-- [x] 1.2 app.js parses
-- [x] 1.3 The Select all tests pass
-- [x] 1.4 The full test suite passes
+- [x] 1.1 pyflakes is clean — cf16df9
+- [x] 1.2 app.js parses — cf16df9
+- [x] 1.3 The Select all tests pass — cf16df9
+- [x] 1.4 The full test suite passes — cf16df9
 
 #### Manual
 
