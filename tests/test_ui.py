@@ -1072,3 +1072,144 @@ def test_failed_tile_shows_again_with_a_new_url():
     same, shown, fine, failed_again = out["reads"]
     assert same["hidden"] is True and shown["hidden"] is False and fine["hidden"] is False
     assert failed_again["hidden"] is True and failed_again["dataset"]["failed"] == new
+
+
+# ------------------------------------------------------------------ S-20: Select all
+
+def _mixed(*kinds, source="nextcloud"):
+    """Tiles 1..n of the given kinds, in list order."""
+    return [_tile(i + 1, source, kind=k) for i, k in enumerate(kinds)]
+
+
+def _keys(selection):
+    return [(s["source"], s["id"]) for s in selection]
+
+
+def test_select_all_appends_the_visible_tiles_once():
+    """The tiles not yet ticked go after the earlier picks, in on-screen order, once per file; the
+    show plays them in that order."""
+    tiles = _mixed("photo", "video", "photo", "photo")
+    out = drive_ui([
+        {"answer": {"path": NC_LIST, "body": {"items": tiles + [dict(tiles[1])]}}},   # the same file twice
+        {"answer": {"path": "/api/sources/gopro/list", "body": {"items": [_tile(9, "gopro")]}}},
+        {"answer": {"path": "/api/show", "body": {"show": None}}},
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"], gopro=SIGNED_IN["gopro"])}, {"call": "refresh"},
+        {"call": "loadList", "args": ["nextcloud"]},
+        {"call": "toggle", "args": [_tile(9, "gopro")]}, {"call": "toggle", "args": [tiles[2]]},
+        {"read": "selectAllLabel", "args": ["nextcloud"]}, {"read": "shownAllSelected", "args": ["nextcloud"]},
+        {"call": "selectAll", "args": ["nextcloud"]},
+        {"read": "selection"}, {"read": "selectAllLabel", "args": ["nextcloud"]},
+        {"read": "shownAllSelected", "args": ["nextcloud"]},
+        {"call": "startShow"},
+    ])
+    before, all_before, selection, after, all_after = out["reads"]
+    assert before == "Select all (4)" and all_before is False
+    assert _keys(selection) == [("gopro", "9"), ("nextcloud", "3"), ("nextcloud", "1"), ("nextcloud", "2"),
+                                ("nextcloud", "4")]
+    assert selection[2] == {"source": "nextcloud", "id": "1", "name": "P1.JPG", "kind": "photo"}   # as toggle() keeps it
+    assert after == "Deselect all (4)" and all_after is True
+    show = [b for b in out["bodies"] if b[0] == "POST /api/show"]
+    assert [(i["source"], i["id"]) for i in show[0][1]["items"]] == _keys(selection)
+
+
+def test_select_all_honours_the_filter():
+    """With Photos on, only the photos shown are ticked; back on All the videos are still to tick."""
+    out = drive_ui([
+        {"answer": {"path": NC_LIST, "body": {"items": _mixed("photo", "video", "photo")}}},
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"])}, {"call": "refresh"},
+        {"call": "loadList", "args": ["nextcloud"]},
+        {"set": {"filter": "photo"}},
+        {"read": "selectAllLabel", "args": ["nextcloud"]},
+        {"call": "selectAll", "args": ["nextcloud"]},
+        {"read": "selection"}, {"read": "selectAllLabel", "args": ["nextcloud"]},
+        {"set": {"filter": "all"}},
+        {"read": "selectAllLabel", "args": ["nextcloud"]}, {"read": "shownAllSelected", "args": ["nextcloud"]},
+        {"set": {"filter": "video"}},
+        {"call": "selectAll", "args": ["nextcloud"]}, {"read": "selection"},
+    ])
+    photos, selection, ticked, all_label, all_ticked, with_video = out["reads"]
+    assert photos == "Select all (2)"
+    assert _keys(selection) == [("nextcloud", "1"), ("nextcloud", "3")]
+    assert ticked == "Deselect all (2)"
+    assert all_label == "Select all (3)" and all_ticked is False
+    assert _keys(with_video) == [("nextcloud", "1"), ("nextcloud", "3"), ("nextcloud", "2")]
+
+
+def test_deselect_all_removes_only_the_visible_tiles():
+    """Deselect all unticks the tiles shown and nothing else: another tab's pick stays, and so do the
+    tiles the filter hides."""
+    out = drive_ui([
+        {"answer": {"path": NC_LIST, "body": {"items": _mixed("photo", "video", "photo")}}},
+        {"answer": {"path": "/api/sources/gopro/list", "body": {"items": [_tile(9, "gopro")]}}},
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"], gopro=SIGNED_IN["gopro"])}, {"call": "refresh"},
+        {"call": "loadList", "args": ["nextcloud"]},
+        {"call": "toggle", "args": [_tile(9, "gopro")]},
+        {"call": "selectAll", "args": ["nextcloud"]}, {"read": "selection"},
+        {"call": "selectAll", "args": ["nextcloud"]}, {"read": "selection"},
+        {"read": "selectAllLabel", "args": ["nextcloud"]},
+        {"call": "selectAll", "args": ["nextcloud"]},
+        {"set": {"filter": "photo"}},
+        {"read": "selectAllLabel", "args": ["nextcloud"]},
+        {"call": "selectAll", "args": ["nextcloud"]}, {"read": "selection"},
+    ])
+    ticked, unticked, label, photo_label, kept = out["reads"]
+    assert _keys(ticked) == [("gopro", "9"), ("nextcloud", "1"), ("nextcloud", "2"), ("nextcloud", "3")]
+    assert _keys(unticked) == [("gopro", "9")] and label == "Select all (3)"
+    assert photo_label == "Deselect all (2)"
+    assert _keys(kept) == [("gopro", "9"), ("nextcloud", "2")]
+
+
+def test_select_all_hint_follows_load_more():
+    """The hint shows exactly while Load more does; Select all after Load more adds only the new tiles."""
+    out = drive_ui([
+        {"answer": {"path": NC_LIST, "body": {"items": _mixed("photo", "photo"), "next": "2"}}},
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"])}, {"call": "refresh"},
+        {"call": "loadList", "args": ["nextcloud"]},
+        {"read": "moreToLoad", "args": ["nextcloud"]},
+        {"call": "selectAll", "args": ["nextcloud"]},
+        {"answer": {"path": NC_LIST, "body": {"items": [_tile(3)], "next": None}}},
+        {"call": "loadList", "args": ["nextcloud", True]},
+        {"read": "moreToLoad", "args": ["nextcloud"]}, {"read": "selectAllLabel", "args": ["nextcloud"]},
+        {"call": "selectAll", "args": ["nextcloud"]}, {"read": "selection"},
+    ])
+    more, last_page, label, selection = out["reads"]
+    assert more is True and last_page is False and label == "Select all (3)"
+    assert _keys(selection) == [("nextcloud", "1"), ("nextcloud", "2"), ("nextcloud", "3")]
+    expired = _nc("expired", account="Pat (pat)", server="https://cloud.example.test",
+                  error={"code": "nextcloud_unauthorized", "message": "Nextcloud no longer accepts the password."})
+    banner = drive_ui([
+        {"answer": {"path": NC_LIST, "body": {"items": _mixed("photo"), "next": "2"}}},
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"])}, {"call": "refresh"},
+        {"call": "loadList", "args": ["nextcloud"]},
+        {"status": _sources(nextcloud=expired)}, {"call": "refresh"},
+        {"read": "listVisible", "args": ["nextcloud"]}, {"read": "moreToLoad", "args": ["nextcloud"]},
+    ])
+    assert banner["reads"] == [True, False]          # the expired list stays on screen; no Load more, no hint
+
+
+def test_select_all_row_sits_above_the_tiles():
+    """The row is in the list section between the folder chips and the grid, outside the tab bar whose
+    filters the phone hides, and no phone rule hides it; with nothing shown it does nothing."""
+    import re
+    html, css = _ui_text("index.html"), _ui_text("style.css")
+    section = html[html.index('<template x-if="listVisible(tab)">'):]
+    row = section.index('<div class="selectbar"')
+    assert section.index('<div class="folders"') < row < section.index('<div class="grid"')
+    tag = section[row:section.index("</div>", row)]
+    assert 'x-show="visible(items(tab)).length"' in tag and '@click="selectAll(tab)"' in tag
+    assert 'x-text="selectAllLabel(tab)"' in tag and 'x-show="moreToLoad(tab)"' in tag
+    assert "Only the tiles loaded so far; Load more at the bottom brings the rest." in tag
+    tabs = html[html.index('<nav class="tabs">'):html.index("</nav>", html.index('<nav class="tabs">'))]
+    assert "selectbar" not in tabs and "selectAll" not in tabs
+    blocks = re.findall(r"@media[^{]*\{(.*?)\n\}", css, re.S)
+    assert any(".filters { display: none; }" in b for b in blocks)   # the phone rule that hides the filters is read
+    for block in blocks:
+        assert "selectbar" not in block, block
+    assert ".selectbar {" in css
+    out = drive_ui([
+        {"status": _sources(nextcloud=SIGNED_IN["nextcloud"])}, {"call": "refresh"},
+        {"call": "selectAll", "args": ["nextcloud"]},
+        {"read": "selection"}, {"read": "shownAllSelected", "args": ["nextcloud"]},
+        {"read": "selectAllLabel", "args": ["nextcloud"]},
+    ])
+    assert out["reads"] == [[], False, "Select all (0)"]

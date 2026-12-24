@@ -599,6 +599,40 @@ function castTv() {
       else this.selection.push({ source: it.source, id: it.id, name: it.name, kind: it.kind });
     },
     clearSelection() { this.selection = []; },
+    // Select all (s20): the tiles the open folder shows now, loaded so far and after the filter; never
+    // a page that is not loaded yet. One assignment, so 200 tiles render once.
+    shownAllSelected(name) {
+      const shown = this.visible(this.items(name));
+      if (!shown.length) return false;
+      const picked = new Set(this.selection.map(s => this.key(s)));
+      return shown.every(it => picked.has(this.key(it)));
+    },
+    // appends what is not ticked yet, in on-screen order, after the earlier picks; when every shown
+    // tile is ticked, unticks just those: picks from other tabs, folders or the filter stay
+    selectAll(name) {
+      const shown = this.visible(this.items(name));
+      if (!shown.length) return;
+      if (this.shownAllSelected(name)) {
+        const keys = new Set(shown.map(it => this.key(it)));
+        this.selection = this.selection.filter(s => !keys.has(this.key(s)));
+        return;
+      }
+      const picked = new Set(this.selection.map(s => this.key(s)));
+      const added = [];
+      for (const it of shown) {
+        const k = this.key(it);
+        if (picked.has(k)) continue;
+        picked.add(k);
+        added.push({ source: it.source, id: it.id, name: it.name, kind: it.kind });
+      }
+      this.selection = this.selection.concat(added);
+    },
+    selectAllLabel(name) {
+      const n = new Set(this.visible(this.items(name)).map(it => this.key(it))).size;   // each file once
+      return (this.shownAllSelected(name) ? 'Deselect all (' : 'Select all (') + n + ')';
+    },
+    // the folder holds more than is loaded: exactly when Load more shows under the tiles
+    moreToLoad(name) { return !!this.listOf(name).next && !this.expired(name); },
 
     // ------------------------------------------------------------ playback
     async castNow(it, quality) {

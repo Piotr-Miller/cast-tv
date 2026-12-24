@@ -457,6 +457,11 @@
           </span>
         </template>
       </div>
+      <!-- Select all (s20): the tiles shown here, loaded so far and after the filter; outside the tab bar, whose filters the phone hides -->
+      <div class="selectbar" x-show="visible(items(tab)).length" x-cloak>
+        <button @click="selectAll(tab)" x-text="selectAllLabel(tab)" :title="shownAllSelected(tab) ? 'Untick every tile shown here' : 'Tick every tile shown here for the show'"></button>
+        <span class="small muted" x-show="moreToLoad(tab)">Only the tiles loaded so far; Load more at the bottom brings the rest.</span>
+      </div>
       <div class="grid" x-show="visible(items(tab)).length">
         <template x-for="it in visible(items(tab))" :key="it.source + ':' + it.id">
           <div class="tile" :class="{on: isSelected(it)}">
