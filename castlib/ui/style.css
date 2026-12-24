@@ -376,3 +376,8 @@ form.linkpaste input { flex: 1 1 260px; font-family: var(--mono); font-size: 12p
 .folders .folderitem { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 .folders .remove { height: 26px; font-size: 11px; }
 .folders .fc.missing { color: var(--warn); }
+
+/* ---- S-20: Select all, a row above the tiles on every width (the tab bar hides its filters on the phone) */
+.selectbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; }
+.selectbar button { height: 30px; font-size: 12.5px; }
+.selectbar .small { flex: 1 1 220px; line-height: 1.4; }

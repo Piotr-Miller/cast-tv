@@ -3,7 +3,7 @@ project: cast-tv
 version: 1
 status: active
 created: 2026-09-19
-updated: 2026-12-21
+updated: 2026-12-24
 prd_version: 1
 main_goal: personal-use-then-share
 top_blocker: time
@@ -52,6 +52,7 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
 | S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | done |
 | S-19 | s19-film-thumbnails | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | done |
+| S-20 | s20-select-all | tick every loaded tile of a folder in one press, and untick them again | S-02 | FR-022 | in-progress |
 
 ## Streams
 
@@ -295,6 +296,20 @@ plan. The ideas under each are starting points, not findings.
   the file, not the end: `s19-film-thumbnails/research.md`, Measurements; the bytes over the real
   server are plan row 1.5), the time per tile (about 1.5 s for a 4K HEVC frame on the laptop),
   and whether to make them only for visible tiles (not done: two at a time, kept on disk).
+
+### S-20: Select all the loaded tiles of a folder
+
+- **Phase:** phase:post-mvp
+- **Change:** `context/changes/s20-select-all/`
+- **Change ID:** s20-select-all
+- **Status:** in-progress
+- **Prerequisites:** S-02; **PRD:** FR-022 (a slideshow in selection order).
+- **Owner's words (2026-12-24):** "teraz mialem sesje z pokazywaniem zdjec. przydalo by sie
+  zaznacz wszystkie pliki" ("I just had a photo-show session; a select-all-files would be
+  useful"); then "teraz, tylko wczytane kafelki" ("now, only the loaded tiles").
+- **Decided (2026-12-24):** a row above the tiles (the filters are hidden on the phone), covering
+  the tiles the folder shows after the filter, appended in on-screen order; the same button
+  unticks them; a hint while Load more is offered. No fetching of further pages.
 
 ## Open Roadmap Questions
 
