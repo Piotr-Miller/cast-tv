@@ -1,4 +1,4 @@
-# Next steps (2026-12-26, v0.8.1 released and installed on Fedora; Windows 11 and the next item left)
+# Next steps (2026-12-26, v0.8.1 on Fedora; flaky test fixed in PR #141; Windows 11 and the next item left)
 
 The standing pause note; overwrite it at the next handoff. Claude ticks each step (`- [x]`) as
 soon as it is done, with the date and, for a merge or a recorded row, the PR or commit.
@@ -24,9 +24,11 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
 - **Merged by Claude** at the owner's request ("rób wszystko, wydajemy też 0.8.1"): PRs #137,
   #138, #139 and this file's PR, an exception to AGENTS.md's rule, which itself is unchanged. The
   merged branches are deleted on GitHub and in the Fedora checkout.
-- **A pre-existing flaky test, not fixed:** `tests/test_folders.py::test_cast_summary_has_no_path_on_lan`
-  failed once on main (`status["cast"]` was `None` right after `POST /api/cast`) and passed alone
-  and 8 runs in a row. A race older than S-20; worth its own small change.
+- **The flaky test is fixed in PR #141** (owner chose it as the next item, 2026-12-26):
+  `tests/test_folders.py::test_cast_summary_has_no_path_on_lan` read `/api/status` before the cast
+  reached the TV (`App._promote`), when `cast` is still `null`, and subscripted it. The test now
+  waits through `null`; with `_promote` held back 0.3 s the old test failed every time, the new one
+  passes. Test-only change.
 - **Fedora and Windows 11 are a dual boot on one laptop:** every switch is a reboot.
 
 ## Next
@@ -45,7 +47,8 @@ soon as it is done, with the date and, for a merge or a recorded row, the PR or 
    - [ ] Windows 11: download `cast-tv-windows-x64.exe` from the release v0.8.1, replace the old
      file and start it once (`--version` prints `0.8.1`; the firewall may ask once). The Windows
      checkout may still hold local copies of deleted branches (`git fetch --prune`).
-- [ ] 5. The owner picks the next roadmap item (S-14 or the flaky test above).
+- [ ] 5. PR #141 (the flaky test) merged with **Rebase and merge**.
+- [ ] 6. The owner picks the next roadmap item (S-14 recommended).
 
 ## How to resume with Claude
 
