@@ -477,7 +477,11 @@ def test_cast_summary_has_no_path_on_lan(app, tree, monkeypatch):
     app.tv_fake.video_script = ["PLAYING"]
     status, _, d = _json(app.base_url, "POST", "/api/cast", {"source": "folders", "id": film["id"]})
     assert status == 202 and d["cast"]["id"] == film["id"]        # this computer sees the id
-    wait_for(lambda: _json(app.base_url, "GET", "/api/status")[2]["cast"]["state"] == "playing")
+
+    def playing():                  # status shows no cast until the TV took it (App._promote), as in test_api
+        cast = _json(app.base_url, "GET", "/api/status")[2]["cast"]
+        return cast is not None and cast["state"] == "playing"
+    wait_for(playing)
     assert app.tv_fake.uris                                        # served from disk
     uri = app.tv_fake.uris[-1]
     s206, _, part, _ = request(app.base_url, "GET", uri[uri.index("/m/"):], {"Range": "bytes=10-19"})
