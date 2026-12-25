@@ -3,7 +3,7 @@ project: cast-tv
 version: 1
 status: active
 created: 2026-09-19
-updated: 2026-12-24
+updated: 2026-12-25
 prd_version: 1
 main_goal: personal-use-then-share
 top_blocker: time
@@ -52,7 +52,7 @@ conversion and the cast supervisor. Delivered with `cloud-source-ui` (PR #1, 202
 | S-17 | s17-nextcloud | browse a Nextcloud server and cast its photos and videos; disconnect any tab | S-04 | FR-014, FR-015 | done |
 | S-18 | s18-local-folder | cast films and photos from folders on disk the owner added, from this computer only | S-17 | FR-016 | done |
 | S-19 | s19-film-thumbnails | see a film's tile with a frame of the film when its cloud gives none (Nextcloud first) | S-17 | FR-014 | done |
-| S-20 | s20-select-all | tick every loaded tile of a folder in one press, and untick them again | S-02 | FR-022 | in-progress |
+| S-20 | s20-select-all | tick every loaded tile of a folder in one press, and untick them again | S-02 | FR-022 | done |
 
 ## Streams
 
@@ -302,7 +302,7 @@ plan. The ideas under each are starting points, not findings.
 - **Phase:** phase:post-mvp
 - **Change:** `context/changes/s20-select-all/`
 - **Change ID:** s20-select-all
-- **Status:** in-progress
+- **Status:** done
 - **Prerequisites:** S-02; **PRD:** FR-022 (a slideshow in selection order).
 - **Owner's words (2026-12-24):** "teraz mialem sesje z pokazywaniem zdjec. przydalo by sie
   zaznacz wszystkie pliki" ("I just had a photo-show session; a select-all-files would be
@@ -351,3 +351,4 @@ None open. (Archiving `cloud-source-ui` was answered on 2026-09-20, #32.)
 - **S-17: browse a Nextcloud server and cast its photos and videos; disconnect any tab** — Archived 2026-12-08 → `context/archive/2026-11-24-s17-nextcloud/`. Lesson: —.
 - **S-18: cast films and photos from folders on disk the owner added, from this computer only** — Archived 2026-12-19 → `context/archive/2026-12-11-s18-local-folder/`. Lesson: —.
 - **S-19: see a film's tile with a frame of the film when its cloud gives none (Nextcloud first)** — Archived 2026-12-21 → `context/archive/2026-12-12-s19-film-thumbnails/`. Lesson: —.
+- **S-20: tick every loaded tile of a folder in one press, and untick them again** — Archived 2026-12-25 → `context/archive/2026-12-24-s20-select-all/`. Lesson: —.
