@@ -3,7 +3,7 @@ change_id: s20-select-all
 title: "Select every loaded tile of the open folder in one click"
 status: implemented
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 archived_at: null
 ---
 

@@ -244,5 +244,5 @@ None: the selection lives only in the page.
 
 #### Manual
 
-- [ ] 1.5 Fedora, the real TV: Select all in a photo folder, then Start show plays all N in order
-- [ ] 1.6 Phone width: the Select all row and its hint show above the tiles
+- [x] 1.5 Fedora, the real TV: Select all in a photo folder, then Start show plays all N in order — accepted at 7c45e70b0b96b8dfe4b96f23227b79b0bf73679c
+- [x] 1.6 Phone width: the Select all row and its hint show above the tiles — accepted at 7c45e70b0b96b8dfe4b96f23227b79b0bf73679c
