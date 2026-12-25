@@ -237,12 +237,12 @@ None: the selection lives only in the page.
 
 #### Automated
 
-- [x] 1.1 pyflakes is clean — cf16df9
-- [x] 1.2 app.js parses — cf16df9
-- [x] 1.3 The Select all tests pass — cf16df9
-- [x] 1.4 The full test suite passes — cf16df9
+- [x] 1.1 pyflakes is clean — 719eb4f
+- [x] 1.2 app.js parses — 719eb4f
+- [x] 1.3 The Select all tests pass — 719eb4f
+- [x] 1.4 The full test suite passes — 719eb4f
 
 #### Manual
 
-- [x] 1.5 Fedora, the real TV: Select all in a photo folder, then Start show plays all N in order — accepted at 7c45e70b0b96b8dfe4b96f23227b79b0bf73679c
-- [x] 1.6 Phone width: the Select all row and its hint show above the tiles — accepted at 7c45e70b0b96b8dfe4b96f23227b79b0bf73679c
+- [x] 1.5 Fedora, the real TV: Select all in a photo folder, then Start show plays all N in order — accepted at 0632734e7a5b96ac2083238d90f83ff2e2a30fc8
+- [x] 1.6 Phone width: the Select all row and its hint show above the tiles — accepted at 0632734e7a5b96ac2083238d90f83ff2e2a30fc8
