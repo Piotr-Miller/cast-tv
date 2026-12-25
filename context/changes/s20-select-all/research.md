@@ -1,7 +1,7 @@
 ---
 date: 2026-12-25T23:36:00+01:00
 researcher: Claude (Opus 5.5)
-git_commit: dedb92a
+git_commit: b3ebf7a
 branch: s20-select-all
 repository: cast-tv
 topic: "Manual observations for Select all (rows 1.5 and 1.6)"
@@ -16,7 +16,7 @@ last_updated_by: Claude (Opus 5.5)
 The plan needed no codebase research beyond what `plan.md` records; this file holds the
 observations its Manual rows require (AGENTS.md, Definition of done).
 
-### Row 1.5 — 2026-12-25, the owner's laptop on Fedora 45, commit dedb92a
+### Row 1.5 — 2026-12-25, the owner's laptop on Fedora 45, commit b3ebf7a
 
 - **Run by Claude, at the owner's request:** this branch's cast-tv started with
   `.venv/bin/python -m castlib -d --no-window --no-browser` (version 0.8.0 plus this branch), its UI
@@ -36,7 +36,7 @@ observations its Manual rows require (AGENTS.md, Definition of done).
   and the TV went back to its own input at the end. The debug log shows the TV fetched 8
   distinct media paths, each with 3 GET requests (24 in all).
 
-### Row 1.6 — 2026-12-25, the same laptop and session, commit dedb92a
+### Row 1.6 — 2026-12-25, the same laptop and session, commit b3ebf7a
 
 - **Method:** `resize_window` to 390×844 did not narrow the page: the Chrome window is maximized
   and its page stayed 1920 px wide. Claude instead put a 390×740 frame showing the same
